@@ -1,26 +1,18 @@
-// this is a comment
-// all comments and blank lines are ignored
-// this sample scripts show intent layers usage
+// Eggscript v0.2 — intent layers
+//
+// Layers gate which intents are active. Layer 1 is always active. Use
+// `@layer N` before an intent to place it in layer N. Use `@enable N` /
+// `@disable N` inside an intent to toggle layer N when the intent fires.
 
-
-// the number of # in intent definition determines an intent layer
 # tell me about
 + tell me about {thing}
 - {thing} exists
+@enable 2
 
-// N times + will enable layer N
-// to enable layer 2
-++
-
-
-// use N times # for layer N
-// this intent is in layer 2, enabled by previous intent
-## tell me more
+// place the next intent in layer 2 (only reachable after the one above fires)
+@layer 2
+# tell me more
 + tell me more
 + continue
 - i do not know more
-
-// N times - will disable layer N
-// to disable layer 2
---
-
+@disable 2

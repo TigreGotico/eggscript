@@ -1,0 +1,50 @@
+// shopping list — session state with a list mutated across turns
+@name shopping list
+@author jarbasai
+@email jarbasai@mailfence.com
+@license MIT
+@version 0.1.0
+
+# add item
++ add {item} to my list
++ put {item} on the list
++ remember to buy {item}
+```
+session.setdefault("items", []).append(scope["item"])
+scope["count"] = len(session["items"])
+```
+- added {item} — {count} items now
+
+
+# remove item
++ remove {item} from my list
++ take {item} off the list
+```
+items = session.setdefault("items", [])
+target = scope["item"]
+if target in items:
+    items.remove(target)
+    scope["msg"] = f"removed {target}"
+else:
+    scope["msg"] = f"{target} was not on the list"
+```
+- {msg}
+
+
+# read list
++ what is on my list
++ read my list
+```
+items = session.get("items", [])
+scope["summary"] = ", ".join(items) if items else "nothing"
+```
+- you have {summary}
+
+
+# clear list
++ clear my list
++ empty the list
+```
+session["items"] = []
+```
+- list cleared

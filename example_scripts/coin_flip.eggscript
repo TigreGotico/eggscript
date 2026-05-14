@@ -1,0 +1,17 @@
+// coin flip skill — random choice via python code block
+@name coin flip
+@author jarbasai
+@email jarbasai@mailfence.com
+@license MIT
+@version 0.1.0
+
+# flip a coin
++ flip a coin
++ heads or tails
++ toss a coin
+```
+import random
+scope["side"] = random.choice(["heads", "tails"])
+```
+- {side}
+- it landed on {side}

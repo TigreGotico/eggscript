@@ -1,0 +1,27 @@
+// joke skill — multi-turn, demonstrates layers
+@name joke
+@author jarbasai
+@email jarbasai@mailfence.com
+@license MIT
+@version 0.1.0
+
+# tell joke
++ tell me a joke
++ make me laugh
++ say something funny
+- why did the chicken cross the road
+@enable 2
+
+@layer 2
+# punchline
++ i give up
++ why
++ tell me
+- to get to the other side
+@disable 2
+
+@layer 2
+# explain
++ i do not get it
+- it is a classic dad joke
+@disable 2

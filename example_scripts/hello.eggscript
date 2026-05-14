@@ -1,12 +1,11 @@
-// this is a comment
-// all comments and blank lines are ignored
-// special interperter variables can be set with @var syntax
-// - @name -> skill name
-// - @author -> skill author
-// - @email -> author contact
-// - @license -> skill license
-// - @interpreter -> supported interperter, eg, cli
-// - @compiler -> supported compiler, eg, mycroft skill
+// Eggscript v0.2 — hello world
+//
+// Directives (@key value) set script metadata; the canonical set is:
+//   @name @author @email @license @url @version @lang @pkgname
+// Two structural directives live on their own line:
+//   @layer N      place the *next* intent in layer N (default 1)
+//   @enable N     attach "enable layer N" action to the current intent
+//   @disable N    attach "disable layer N" action to the current intent
 
 @author jarbasai
 @email jarbasai@mailfence.com
@@ -15,21 +14,16 @@
 @url https://github.com/author/repo
 @version 0.1.0
 
-// this script can be used standalone in the cli
-@interpreter cli
-// a standalone python file can be generated
-@compiler cli
-// a mycroft skill can be generated
-@compiler mycroft
-
 // intent definition
 # hello world
 + hello world
 - hello world
 
-// you can define python code
+// python code blocks see two mutable dicts:
+//   scope    — per-turn (slots + a snapshot of session)
+//   session  — survives across turns within active layers
+// only `scope["x"] = ...` is visible to subsequent - / > lines.
 ```
-hello = "world"
-if hello == "world":
-   print("python code!")
+scope["greeting"] = "world"
+print("python code!")
 ```

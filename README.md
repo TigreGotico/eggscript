@@ -1,157 +1,117 @@
 # Eggscript
 
-Eggscript is a markup language that can be "compiled" into a valid OVOS Skill
+> A tiny markup language that compiles to an OVOS skill.
 
-> **EXPERIMENTAL** This is an experimental feature
+```eggscript
+@name greet
 
-It is intended as an easy way for user to create simple skills, while offering an easy transition to regular skills
+# greet
++ hello
++ hi
+- hello there
+- hi friend
 
-It also helps getting a lot of the boilerplate done for you when getting started
-
-## Crash Course
-
-Example files written in eggscript
-
-
-hello.eggscript
-
-        // this is a comment
-        // all comments and blank lines are ignored
-        // special interperter variables can be set with @var syntax
-        // - @name -> skill name
-        // - @author -> skill author
-        // - @email -> author contact
-        // - @license -> skill license
-        // - @interpreter -> supported interperter, eg, cli
-        // - @compiler -> supported compiler, eg, mycroft skill
-        
-        @author jarbasai
-        @email jarbasai@mailfence.com
-        @license MIT
-        @name hello world
-        @url https://github.com/author/repo
-        @version 0.1.0
-        
-        // this script can be used standalone in the cli
-        @interpreter cli
-        // a standalone python file can be generated
-        @compiler cli
-        // a mycroft skill can be generated
-        @compiler mycroft
-        
-        // intent definition
-        # hello world
-        + hello world
-        - hello world
-        
-        // you can define python code
-        ```
-        hello = "world"
-        if hello == "world":
-        print("python code!")
-        ```
-
-
-dialogs.eggscript
-
-
-        // this is a comment
-        // all comments and blank lines are ignored
-        
-        // text after # is the intent name
-        # hello world
-        // text after + is the user utterance
-        + hello world
-        // text after - is mycroft's response
-          - hello world
-        
-        
-        # weather in location
-        // you can capture variables and use them using {var} syntax
-        + how is the weather in {location}
-          - how am i supposed to know the weather in {location}
-        
-        
-        # weather
-        // this will create a intent file with the 3 + utterances
-        + what is the weather like
-          + how is the weather
-          + how does it look outside
-          // this will create a dialog file with the 2 - utterances
-          - i do not know how to check the weather
-          - stick your head ouf of the window and check for yourself
-        
-        
-        # count to 10
-        + count to 10
-        // if ident level matches its an alternate dialog
-          - i will only count to 5
-          - i only know how to count to 5
-          // use tab for identation
-          // each ident level defines a new utterance to be spoken
-              - 1
-                  - 2
-                      - 3
-                          - 4
-                              - 5
-        
-        
-
-layers.eggscript
-
-
-        // this is a comment
-        // all comments and blank lines are ignored
-        // this sample scripts show intent layers usage
-        
-        
-        // the number of # in intent definition determines an intent layer
-        # tell me about
-        + tell me about {thing}
-          - {thing} exists
-        
-        // N times + will enable layer N
-        // to enable layer 2
-        ++
-        
-        
-        // use N times # for layer N
-        // this intent is in layer 2, enabled by previous intent
-        ## tell me more
-        + tell me more
-          + continue
-          - i do not know more
-        
-        // N times - will disable layer N
-        // to disable layer 2
-        --
-
-
-
-
-## Interpreters
-
-Can run a subset of eggscript directly, enough to test simple skills in the terminal
-
-```python
-from eggscript import CliInterpreter
-from os.path import dirname
-
-c = CliInterpreter()
-c.load_eggscript_file(f"{dirname(__file__)}/dialogs.eggscript")
-c.run()
-
+# greet by name
++ hello my name is {name}
++ i am {name}
+- nice to meet you {name}
 ```
 
-## Compilers
+That's a full skill. Compile it:
 
 ```python
 from eggscript import OVOSSkillCompiler
-from os.path import dirname
-
 c = OVOSSkillCompiler()
-c.load_eggscript_file(f"{dirname(__file__)}/layers.eggscript")
-c.export("myskill")
+c.load_eggscript_file("greet.eggscript")
+c.export("ovos-skill-greet/")
 ```
 
-You can now continue extending your exported skill to add more advanced functionality
+You get a PEP 621 Python package with intent files, dialog files, and
+auto-generated [ovoscope](https://github.com/OpenVoiceOS/ovoscope)
+end-to-end tests — one per training utterance.
+
+Or run it directly in the terminal:
+
+```python
+from eggscript import CliInterpreter
+c = CliInterpreter()
+c.load_eggscript_file("greet.eggscript")
+c.run()
+```
+
+> **Status:** v0.2, experimental. Syntax is settled but the package isn't
+> on PyPI yet. Install with `pip install -e .`.
+
+## Documentation
+
+| Doc                                                       | What it covers                                  |
+|-----------------------------------------------------------|-------------------------------------------------|
+| [docs/index.md](docs/index.md)                            | Documentation hub                               |
+| [docs/tutorial.md](docs/tutorial.md)                      | Zero to a compiled OVOS skill in 10 minutes     |
+| [docs/language-reference.md](docs/language-reference.md)  | All sigils, directives, slot forms              |
+| [docs/cookbook.md](docs/cookbook.md)                      | Patterns: slots, layers, session, code blocks   |
+| [docs/debugging.md](docs/debugging.md)                    | What to do when your script misbehaves          |
+| [docs/comparison.md](docs/comparison.md)                  | When to use Eggscript vs. write a skill by hand |
+| [docs/transcripts/](docs/transcripts/)                    | Captured interpreter output for every example   |
+| [docs/spec/language.md](docs/spec/language.md)            | Normative language spec (v0.2)                  |
+| [docs/spec/ide.md](docs/spec/ide.md)                      | Normative IDE spec                              |
+| [docs/spec/visual-editor.md](docs/spec/visual-editor.md)  | Normative Blockly-style editor spec             |
+
+## What's in the box
+
+```
+eggscript/
+  parse.py                v0.2 parser → AST + static reference checking
+  lint.py                 static analyzer with CLI
+  interpreters/cli.py     run a script in the terminal
+  compilers/cli.py        emit a standalone Python chatbot
+  compilers/skills.py     emit an OVOS skill + pyproject.toml + ovoscope tests
+example_scripts/          11 .eggscript files covering every language feature
+docs/                     tutorial, cookbook, debugging, spec
+```
+
+## Examples
+
+`example_scripts/` has 11 ports, every one running end-to-end:
+
+| File                    | Demonstrates                                              |
+|-------------------------|-----------------------------------------------------------|
+| `hello.eggscript`       | the minimum viable script                                 |
+| `dialogs.eggscript`     | alternates, sequences, typed slots                        |
+| `layers.eggscript`      | layer gating with `@enable` / `@disable`                  |
+| `time.eggscript`        | Python code block (`datetime`) + slot interpolation        |
+| `coin_flip.eggscript`   | `random.choice` to a scope variable                       |
+| `parrot.eggscript`      | capturing and echoing a slot                              |
+| `joke.eggscript`        | multi-turn with two follow-up intents in layer 2          |
+| `math.eggscript`        | typed int/float slots, arithmetic, divide-by-zero branch  |
+| `guessing_game.eggscript` | session state across turns + layer toggle                |
+| `shopping_list.eggscript` | session list mutated across turns                       |
+| `greet_with_name.eggscript` | remembering a name in `session` and recalling it      |
+
+See [`docs/transcripts/`](docs/transcripts/) for an actual interpreter
+session against each one.
+
+## Linter
+
+```bash
+pip install -e .
+eggscript-lint example_scripts/*.eggscript
+eggscript-lint -Werror --no-info myskill.eggscript     # CI-friendly
+python -m eggscript.lint --format json myskill.eggscript   # without installing
+```
+
+Exit codes: `0` clean · `1` warnings · `2` errors (or `-Werror` + warnings) ·
+`3` bad usage.
+
+## v0.1 → v0.2 changes (breaking, pre-release)
+
+- `##` / `###` for layers → `@layer N`.
+- `++` / `--` for layer enable/disable → `@enable N` / `@disable N`.
+- Indented `-` for sequential lines → explicit `>` prefix.
+- Slots support `{name:type}` and `{name?}`.
+- Python code blocks have a defined namespace: `scope` and `session`.
+- Undeclared `{name}` references are a parse-time error.
+
+## License
+
+MIT

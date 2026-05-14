@@ -1,31 +1,96 @@
-class Intent:
-    def __init__(self, name, layer=1):
-        self.name = name
-        self.layer = layer
-        self.utterances = []
-        self.actions = []
+"""Eggscript v0.2 parser.
 
+Two-stage: tokenize lines -> build AST. AST nodes are exposed on each
+``Intent`` as a flat ``actions`` list of ``(kind, payload)`` tuples so that
+existing compilers/interpreters can consume the parser output unchanged. The
+parser additionally records slot metadata and performs static reference
+checking on slot names used in ``-`` and ``>`` lines.
+
+v0.2 syntax (single canonical surface):
+
+    // comment
+    @key value           // script metadata
+    @layer 2             // place following intent(s) in layer N (default 1)
+    @enable 2            // attach an "enable layer N" action to the current intent
+    @disable 2           // attach a "disable layer N" action to the current intent
+    # intent name        // start a new intent
+    + user utterance     // user-side training utterance (may declare slots)
+    - bot response       // dialog line; siblings are alternates
+    > next line          // sequential follow-up line
+    ```python```         // python code block, sees `scope` and `session` dicts
+
+Slots in ``+`` lines:
+    {name}            string slot
+    {name:int}        coerced via int(); coercion failure -> intent miss
+    {name:float}      coerced via float()
+    {name:str}        explicit string (default)
+    {name?}           optional (may be missing from `scope`)
+    {name:int?}       optional + typed
+
+Slots in ``-`` / ``>`` lines and inside python blocks are read-only references
+unless the python block writes ``scope["name"] = ...``.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import List, Optional, Tuple
+
+
+_SLOT_RE = re.compile(r"\{([a-z_][a-z0-9_]*)(?::([a-z_][a-z0-9_]*))?(\?)?\}")
+_REF_RE = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
+_RESERVED = {"scope", "session", "lang", "intent", "layer"}
+
+
+@dataclass
+class Slot:
+    name: str
+    type: str = "str"
+    optional: bool = False
+
+
+@dataclass
+class Intent:
+    name: str
+    layer: int = 1
+    utterances: List[str] = field(default_factory=list)
+    slots: List[Slot] = field(default_factory=list)
+    actions: List[Tuple[str, object]] = field(default_factory=list)
+
+    # legacy helpers kept for backwards-compatible call sites
     def set_utterances(self, utterances):
-        self.utterances = utterances
+        self.utterances = list(utterances)
 
     def speak_dialog(self, dialogs):
-        self.actions.append(("speak", dialogs))
+        self.actions.append(("speak", list(dialogs)))
+
+    def speak_sequence(self, lines):
+        self.actions.append(("sequence", list(lines)))
 
     def activate_layer(self, n):
-        self.actions.append(("enable_layer", n))
+        self.actions.append(("enable_layer", int(n)))
 
     def deactivate_layer(self, n):
-        self.actions.append(("disable_layer", n))
+        self.actions.append(("disable_layer", int(n)))
 
     def exec_code(self, code):
         self.actions.append(("code", code))
 
 
+class EggScriptError(ValueError):
+    """Raised for static parse errors in an eggscript source."""
+
+    def __init__(self, message: str, lineno: int = 0):
+        super().__init__(message)
+        self.lineno = lineno
+        self.message = message
+
+
 class EggParser:
-    def __init__(self, lang="en-us", debug=False):
+    def __init__(self, lang: str = "en-us", debug: bool = False):
         self.debug = debug
         self.eggscript = "// empty script"
-        self.intents = {}
+        self.intents: dict[str, Intent] = {}
 
         # script metadata
         self.skill_name = ""
@@ -37,167 +102,231 @@ class EggParser:
         self.pkg_name = ""
         self.lang = lang
 
-        # runtime state
-        self._current_intent = None
-        self._ident = None
-        self._current_utts = []
-        self._current_dialog = []
-        self._code_block = ""
-        self._state = ""
-
-    def soft_reset(self):
-        self._state = ""
-        self._ident = None
-        self._current_intent = None
-        self._current_utts = []
-        self._current_dialog = []
-        self._code_block = ""
+    # ---- public API -----------------------------------------------------
 
     def reset(self):
-        self.soft_reset()
         self.eggscript = "// empty script"
         self.intents = {}
 
-    def load_eggscript_file(self, path):
+    def load_eggscript_file(self, path: str):
         with open(path) as f:
             self.eggscript = f.read()
         self._parse()
 
-    def _save_intent(self):
-        if self._current_utts:
-            self._current_intent.set_utterances(self._current_utts)
-        if self._current_dialog:
-            self._current_intent.speak_dialog(self._current_dialog)
-        self.intents[self._current_intent.name] = self._current_intent
+    def load_eggscript(self, source: str):
+        self.eggscript = source
+        self._parse()
 
-        if self.debug:
-            print(f"""
-                Intent: {self._current_intent.name}
-                Layer: {self._current_intent.layer}
-                Utterances: {self._current_intent.utterances}
-                Actions: {self._current_intent.actions}""")
-
-        self.soft_reset()
-
-    def _end_state(self):
-        if self._state == "utterance":
-            self._current_intent.set_utterances(self._current_utts)
-            self._current_utts = []
-        elif self._state == "dialog":
-            self._current_intent.speak_dialog(self._current_dialog)
-            self._current_dialog = []
-        elif self._state == "code":
-            self._current_intent.exec_code(self._code_block)
-            self._code_block = ""
+    # ---- parsing --------------------------------------------------------
 
     def _parse(self):
-        lines = [l for l in self.eggscript.split("\n") if l and not l.startswith("//")]
-        for l in lines:
-            if l.strip().startswith("@"):
-                if l.strip().startswith("@name"):
-                    self.skill_name = l.split("@name ")[-1]
-                if l.strip().startswith("@author"):
-                    self.skill_author = l.split("@author ")[-1]
-                if l.strip().startswith("@email"):
-                    self.author_email = l.split("@email ")[-1]
-                if l.strip().startswith("@license"):
-                    self.license = l.split("@license ")[-1]
-                if l.strip().startswith("@url"):
-                    self.skill_url = l.split("@url ")[-1]
-                if l.strip().startswith("@version"):
-                    self.skill_version = l.split("@version ")[-1]
-                if l.strip().startswith("@lang"):
-                    self.lang = l.split("@lang ")[-1]
-                if l.strip().startswith("@pkgname"):
-                    self.pkg_name = l.split("@pkgname ")[-1]
+        self.intents = {}
+        current: Optional[Intent] = None
+        pending_layer = 1
+        # collectors for grouped "-" alternates and ">" sequences
+        dialog_buf: List[str] = []
+        seq_buf: List[str] = []
+        code_buf: Optional[List[str]] = None  # None when not in code block
 
-            elif l.strip().startswith("#"):
-                self._end_state()
-                if self._current_intent:
-                    self._save_intent()
+        def flush_dialog():
+            nonlocal dialog_buf
+            if dialog_buf and current is not None:
+                current.actions.append(("speak", dialog_buf))
+                dialog_buf = []
 
-                self._state = "intent"
-                self._current_intent = Intent(name=l.split("# ")[-1],
-                                              layer=len(l.split(" ")[0]))
-            elif set(list(l)) == {"-"}:
-                self._end_state()
-                self._state = "deactivate_layer"
-                self._current_intent.deactivate_layer(len(l.strip()))
-            elif set(list(l)) == {"+"}:
-                self._end_state()
-                self._state = "activate_layer"
-                self._current_intent.activate_layer(len(l.strip()))
-            elif l.strip().startswith("+"):
-                ident = len(l.split("+")[0])
-                if self._state != "utterance":
-                    self._end_state()
-                    self._state = "utterance"
+        def flush_seq():
+            nonlocal seq_buf
+            if seq_buf and current is not None:
+                current.actions.append(("sequence", seq_buf))
+                seq_buf = []
+
+        def flush_all():
+            flush_dialog()
+            flush_seq()
+
+        for raw_lineno, raw in enumerate(self.eggscript.splitlines(), 1):
+            line = raw.rstrip()
+            stripped = line.strip()
+
+            # --- inside a fenced code block: accumulate verbatim ---------
+            if code_buf is not None:
+                if stripped.startswith("```"):
+                    if current is None:
+                        raise EggScriptError(
+                            f"line {raw_lineno}: code block outside any intent")
+                    current.actions.append(("code", "\n".join(code_buf)))
+                    code_buf = None
                 else:
-                    if self._ident is None or ident != self._ident:
-                        self._end_state()
+                    code_buf.append(raw)
+                continue
 
-                self._ident = ident
-                self._current_utts.append(l.split("+ ")[-1])
+            # blank or comment
+            if not stripped or stripped.startswith("//"):
+                continue
 
-            elif l.strip().startswith("-"):
-                ident = len(l.split("-")[0])
-                if self._state != "dialog":
-                    self._end_state()
-                    self._state = "dialog"
+            # open a code block
+            if stripped.startswith("```"):
+                flush_all()
+                code_buf = []
+                continue
+
+            # directive lines
+            if stripped.startswith("@"):
+                flush_all()
+                head = stripped.split(" ", 1)[0]
+                if head == "@layer":
+                    pending_layer = self._parse_int_arg(stripped, "@layer", raw_lineno)
                 else:
-                    if self._ident is None or ident != self._ident:
-                        self._end_state()
-                self._state = "dialog"
-                self._ident = ident
-                self._current_dialog.append(l.split("- ")[-1])
+                    self._handle_directive(stripped, raw_lineno, current)
+                continue
 
-            elif l.strip().startswith("```"):
-                self._end_state()
-                if self._state != "code":
-                    self._state = "code"
-            elif self._state == "code":
-                self._code_block += l + "\n"
+            # intent header
+            if stripped.startswith("#"):
+                flush_all()
+                if current is not None:
+                    self.intents[current.name] = current
+                name = stripped.lstrip("#").strip()
+                if not name:
+                    raise EggScriptError(
+                        f"line {raw_lineno}: intent header missing a name")
+                current = Intent(name=name, layer=pending_layer)
+                pending_layer = 1  # reset after consuming
+                continue
 
-        if self._current_intent:
-            self._save_intent()
+            # below here we must be inside an intent
+            if current is None:
+                raise EggScriptError(
+                    f"line {raw_lineno}: '{stripped[:20]}' before any intent")
+
+            if stripped.startswith("+"):
+                flush_all()
+                utt = stripped[1:].strip()
+                self._register_utterance(current, utt, raw_lineno)
+                continue
+
+            if stripped.startswith("-"):
+                flush_seq()
+                text = stripped[1:].strip()
+                self._check_refs(current, text, raw_lineno)
+                dialog_buf.append(text)
+                continue
+
+            if stripped.startswith(">"):
+                flush_dialog()
+                text = stripped[1:].strip()
+                self._check_refs(current, text, raw_lineno)
+                seq_buf.append(text)
+                continue
+
+            raise EggScriptError(
+                f"line {raw_lineno}: unrecognized line '{stripped[:40]}'")
+
+        # end of file
+        if code_buf is not None:
+            raise EggScriptError("unterminated code block at end of script")
+        if current is not None:
+            # flush trailing buffers into current intent before saving
+            if dialog_buf:
+                current.actions.append(("speak", dialog_buf))
+            if seq_buf:
+                current.actions.append(("sequence", seq_buf))
+            self.intents[current.name] = current
+
+        if self.debug:
+            for i in self.intents.values():
+                print(f"Intent: {i.name} layer={i.layer} "
+                      f"slots={[(s.name, s.type, s.optional) for s in i.slots]} "
+                      f"utts={i.utterances} actions={i.actions}")
+
+    # ---- helpers --------------------------------------------------------
+
+    def _handle_directive(self, stripped: str, lineno: int,
+                          current: Optional[Intent]):
+        head, _, rest = stripped.partition(" ")
+        rest = rest.strip()
+
+        meta_keys = {
+            "@name": "skill_name",
+            "@author": "skill_author",
+            "@email": "author_email",
+            "@license": "license",
+            "@url": "skill_url",
+            "@version": "skill_version",
+            "@lang": "lang",
+            "@pkgname": "pkg_name",
+        }
+        if head in meta_keys:
+            setattr(self, meta_keys[head], rest)
+            return
+        if head in ("@interpreter", "@compiler"):
+            # informational only in v0.2 (kept for forward compatibility)
+            return
+        if head in ("@enable", "@disable"):
+            if current is None:
+                raise EggScriptError(
+                    f"line {lineno}: '{head}' outside any intent")
+            n = self._parse_int_arg(stripped, head, lineno)
+            kind = "enable_layer" if head == "@enable" else "disable_layer"
+            current.actions.append((kind, n))
+            return
+        raise EggScriptError(f"line {lineno}: unknown directive '{head}'")
+
+    @staticmethod
+    def _parse_int_arg(stripped: str, head: str, lineno: int) -> int:
+        _, _, rest = stripped.partition(" ")
+        rest = rest.strip()
+        try:
+            return int(rest)
+        except ValueError:
+            raise EggScriptError(
+                f"line {lineno}: '{head}' needs an integer argument, got '{rest}'")
+
+    def _register_utterance(self, intent: Intent, utt: str, lineno: int):
+        # extract slots
+        for m in _SLOT_RE.finditer(utt):
+            name, typ, opt = m.group(1), m.group(2) or "str", bool(m.group(3))
+            if name in _RESERVED:
+                raise EggScriptError(
+                    f"line {lineno}: slot name '{name}' is reserved")
+            existing = next((s for s in intent.slots if s.name == name), None)
+            if existing is None:
+                intent.slots.append(Slot(name=name, type=typ, optional=opt))
+            else:
+                if existing.type != typ or existing.optional != opt:
+                    raise EggScriptError(
+                        f"line {lineno}: slot '{name}' redeclared with a "
+                        f"different type/optionality")
+        # strip type/optional annotations so utterance template stays renderable
+        rendered = _SLOT_RE.sub(lambda m: "{" + m.group(1) + "}", utt)
+        intent.utterances.append(rendered)
+
+    def _check_refs(self, intent: Intent, text: str, lineno: int):
+        # references that are not slots are only legal if some code block
+        # in this intent might define them. Since we can't statically prove
+        # that without parsing python, we accept any name that either is a
+        # declared slot OR appears as a `scope["name"]` / `scope['name']`
+        # assignment in some code action collected so far.
+        slot_names = {s.name for s in intent.slots}
+        for m in _REF_RE.finditer(text):
+            name = m.group(1)
+            if name in slot_names:
+                continue
+            if any(_scope_writes_name(code, name)
+                   for kind, code in intent.actions
+                   if kind == "code"):
+                continue
+            raise EggScriptError(
+                f"line {lineno}: '{{{name}}}' has no matching slot or "
+                f"`scope` assignment in intent '{intent.name}'")
+
+
+def _scope_writes_name(code: str, name: str) -> bool:
+    pat = re.compile(
+        r"""scope\s*\[\s*['"]""" + re.escape(name) + r"""['"]\s*\]\s*=""")
+    return bool(pat.search(code))
 
 
 if __name__ == "__main__":
-    ns = EggParser()
-    ns.load_eggscript_file("/home/user/PycharmProjects/eggscript/dialogs.eggscript")
-    #         Intent: hello world
-    #         Layer: 1
-    #         Utterances: ['hello world']
-    #         Actions: [('speak', ['hello world'])]
-    #
-    #         Intent: weather in location
-    #         Layer: 1
-    #         Utterances: ['how is the weather in {location}']
-    #         Actions: [('speak', ['how am i supposed to know the weather in {location}'])]
-    #
-    #         Intent: weather
-    #         Layer: 1
-    #         Utterances: ['what is the weather like', 'how is the weather', 'how does it look outside']
-    #         Actions: [('speak', ['i do not know how to check the weather', 'stick your head ouf of the window and check for yourself'])]
-    #
-    #         Intent: count to 10
-    #         Layer: 1
-    #         Utterances: ['count to 10']
-    #         Actions: [('speak', ['i will only count to 5', 'i only know how to count to 5']), ('speak', ['1']), ('speak', ['2']), ('speak', ['3']), ('speak', ['4']), ('speak', ['5'])]
-
-    ns.load_eggscript_file("/home/user/PycharmProjects/eggscript/layers.eggscript")
-    #         Intent: tell me about
-    #         Layer: 1
-    #         Utterances: ['tell me about {thing}']
-    #         Actions: [('speak', ['{thing} exists']), ('enable_layer', 2)]
-    #
-    #         Intent: tell me more
-    #         Layer: 2
-    #         Utterances: ['tell me more', 'continue']
-    #         Actions: [('speak', ['i do not know more']), ('disable_layer', 2)]
-
-    ns.load_eggscript_file("/home/user/PycharmProjects/eggscript/hello.eggscript")
-    #         Intent: hello world
-    #         Layer: 1
-    #         Utterances: ['hello world']
-    #         Actions: [('speak', ['hello world']), ('code', 'hello = "world"\nif hello == "world":\n   print("python code!")\n')]
+    import sys
+    p = EggParser(debug=True)
+    p.load_eggscript_file(sys.argv[1])
