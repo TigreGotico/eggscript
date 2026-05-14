@@ -1,0 +1,51 @@
+// guessing game — session state across turns, layer gating
+@name guessing game
+@author jarbasai
+@email jarbasai@mailfence.com
+@license MIT
+@version 0.1.0
+
+# start game
++ play a guessing game
++ start guessing game
++ let us play
+```
+import random
+session["secret"] = random.randint(1, 10)
+session["tries"] = 0
+```
+- i am thinking of a number between 1 and 10
+@enable 2
+
+
+@layer 2
+# guess
++ is it {n:int}
++ {n:int}
++ my guess is {n:int}
+```
+session["tries"] = session.get("tries", 0) + 1
+secret = session.get("secret", 0)
+n = scope["n"]
+if n == secret:
+    scope["verdict"] = f"correct in {session['tries']} tries"
+    scope["done"] = True
+elif n < secret:
+    scope["verdict"] = "higher"
+    scope["done"] = False
+else:
+    scope["verdict"] = "lower"
+    scope["done"] = False
+```
+- {verdict}
+
+
+@layer 2
+# give up
++ i give up
++ stop the game
+```
+scope["secret"] = session.get("secret", "?")
+```
+- the number was {secret}
+@disable 2

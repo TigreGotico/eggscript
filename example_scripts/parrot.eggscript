@@ -1,0 +1,12 @@
+// parrot skill — echoes a captured phrase back
+@name parrot
+@author jarbasai
+@email jarbasai@mailfence.com
+@license MIT
+@version 0.1.0
+
+# repeat
++ say {phrase}
++ repeat after me {phrase}
+- {phrase}
+- you said {phrase}

@@ -1,41 +1,42 @@
-// this is a comment
-// all comments and blank lines are ignored
+// Eggscript v0.2 — dialog patterns
 
 // text after # is the intent name
 # hello world
 // text after + is the user utterance
 + hello world
-// text after - is mycroft's response
+// text after - is the bot's response (siblings are alternates)
 - hello world
 
 
 # weather in location
-// you can capture variables and use them using {var} syntax
+// {name} in a `+` line declares a slot; same {name} in `-` interpolates
 + how is the weather in {location}
 - how am i supposed to know the weather in {location}
 
 
+# typed slot
+// optional type annotation: {n:int}, {x:float}, {name?} for optional
++ count to {n:int}
+- counting to {n}
+
+
 # weather
-// this will create a intent file with the 3 + utterances
+// 3 alternative utterances and 2 alternative responses
 + what is the weather like
 + how is the weather
 + how does it look outside
-// this will create a dialog file with the 2 - utterances
 - i do not know how to check the weather
-- stick your head ouf of the window and check for yourself
+- stick your head out of the window and check for yourself
 
 
-# count to 10
-+ count to 10
-// if ident level matches its an alternate dialog
+# count to 5
++ count to 5
+// `-` lines that share an intent are *alternate* responses (pick one)
 - i will only count to 5
 - i only know how to count to 5
-// use tab for identation
-// each ident level defines a new utterance to be spoken
-    - 1
-        - 2
-            - 3
-                - 4
-                    - 5
-
-
+// `>` lines are *sequential* — every one is spoken, in order
+> 1
+> 2
+> 3
+> 4
+> 5

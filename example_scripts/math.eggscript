@@ -1,0 +1,37 @@
+// math skill — typed slots + arithmetic in a code block
+@name calculator
+@author jarbasai
+@email jarbasai@mailfence.com
+@license MIT
+@version 0.1.0
+
+# add
++ add {a:int} and {b:int}
++ what is {a:int} plus {b:int}
++ sum of {a:int} and {b:int}
+```
+scope["result"] = scope["a"] + scope["b"]
+```
+- {a} plus {b} is {result}
+- the answer is {result}
+
+
+# multiply
++ multiply {a:int} by {b:int}
++ what is {a:int} times {b:int}
+```
+scope["result"] = scope["a"] * scope["b"]
+```
+- {a} times {b} is {result}
+
+
+# divide
++ divide {a:float} by {b:float}
++ what is {a:float} divided by {b:float}
+```
+if scope["b"] == 0:
+    scope["result"] = "undefined"
+else:
+    scope["result"] = round(scope["a"] / scope["b"], 4)
+```
+- {a} divided by {b} is {result}

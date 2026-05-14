@@ -63,5 +63,11 @@ setup(
     keywords='ovos skill builder',
     install_requires=required("requirements.txt"),
     long_description=long_description,
-    long_description_content_type='text/markdown'
+    long_description_content_type='text/markdown',
+    entry_points={
+        'console_scripts': [
+            'eggscript = eggscript.cli:main',
+            'eggscript-lint = eggscript.lint:main',
+        ],
+    },
 )

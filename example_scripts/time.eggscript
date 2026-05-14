@@ -1,0 +1,17 @@
+// time skill — uses a python code block to fetch the current time
+@name time
+@author jarbasai
+@email jarbasai@mailfence.com
+@license MIT
+@version 0.1.0
+
+# what time is it
++ what time is it
++ tell me the time
++ current time
+```
+from datetime import datetime
+scope["now"] = datetime.now().strftime("%H:%M")
+```
+- it is {now}
+- the time is {now}

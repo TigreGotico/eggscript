@@ -1,0 +1,32 @@
+// greet — optional slot demo
+@name greeter
+@author jarbasai
+@email jarbasai@mailfence.com
+@license MIT
+@version 0.1.0
+
+# greet
++ hello
++ hi
+- hello there
+- hi friend
+
+
+# greet by name
++ hello my name is {name}
++ i am {name}
++ call me {name}
+```
+session["name"] = scope["name"]
+```
+- nice to meet you {name}
+- hello {name}
+
+
+# who am i
++ who am i
++ what is my name
+```
+scope["known"] = session.get("name")
+```
+- you told me your name was {known}
