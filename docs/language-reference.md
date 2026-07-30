@@ -9,15 +9,18 @@ Every non-comment, non-blank line starts with exactly one of:
 
 | Sigil    | Purpose                                                            |
 |----------|--------------------------------------------------------------------|
-| `//`     | comment — ignored                                                  |
+| `//`     | comment, ignored by the parser                                     |
 | `@key v` | directive (metadata or structural)                                 |
 | `#`      | intent header                                                      |
 | `+`      | user utterance (may declare slots)                                 |
-| `-`      | bot response; consecutive `-` lines are **alternates** (pick one)  |
-| `>`      | bot response; consecutive `>` lines are **sequential** (say all)   |
+
+| Sigil    | Purpose                                                            |
+|----------|--------------------------------------------------------------------|
+| `-`      | bot response, consecutive `-` lines are **alternates** (pick one)  |
+| `>`      | bot response, consecutive `>` lines are **sequential** (say all)   |
 | ` ``` `  | open/close a Python code block                                     |
 
-Indentation is **not** significant — it's purely cosmetic.
+Indentation is not significant. It is cosmetic only.
 
 ## Directives
 
@@ -29,6 +32,9 @@ Indentation is **not** significant — it's purely cosmetic.
 | `@author`   | skill author                                 |
 | `@email`    | author email                                 |
 | `@license`  | license identifier (`MIT`, `Apache-2.0`, …)  |
+
+| Directive   | Effect                                       |
+|-------------|----------------------------------------------|
 | `@url`      | repository or project URL                    |
 | `@version`  | skill version string                         |
 | `@lang`     | BCP-47 language tag (default `en-us`)        |
@@ -63,11 +69,14 @@ Indentation is **not** significant — it's purely cosmetic.
 | Form           | Meaning                                              |
 |----------------|------------------------------------------------------|
 | `{name}`       | string slot (default)                                |
-| `{name:int}`   | integer; coercion failure = no match                 |
-| `{name:float}` | float; coercion failure = no match                   |
+| `{name:int}`   | integer, coercion failure means no match              |
+| `{name:float}` | float, coercion failure means no match                |
+
+| Form           | Meaning                                              |
+|----------------|------------------------------------------------------|
 | `{name:str}`   | explicit string (same as `{name}`)                   |
 | `{name?}`      | optional string                                      |
-| `{name:int?}`  | optional + typed                                     |
+| `{name:int?}`  | optional and typed                                   |
 
 Slot names match `[a-z_][a-z0-9_]*` and are **intent-local**.
 
@@ -84,9 +93,10 @@ prior code block of the same intent is a **parse-time error**.
 
 Fenced with triple backticks. Inside, two dicts are visible:
 
-- `scope` — built fresh per turn from slot values; persists for the duration
-  of one intent's actions; mutations are visible to later `-` / `>` lines.
-- `session` — persists across turns; use it to remember user state.
+- `scope`: built fresh per turn from slot values, and it persists for the
+  duration of one intent's actions. Mutations are visible to later `-` /
+  `>` lines.
+- `session`: persists across turns. Use it to remember user state.
 
 ```eggscript
 + count {n:int}
@@ -117,7 +127,7 @@ set when the intent fires.
 | When                                                | What happens                                  |
 |-----------------------------------------------------|-----------------------------------------------|
 | `{name}` reference has no source                    | parse-time error (refuses to load)            |
-| Typed slot coercion fails (`{n:int}` got "five")    | intent doesn't match; runtime keeps looking   |
+| Typed slot coercion fails (`{n:int}` got "five")    | intent does not match, runtime keeps looking  |
 | Python code block raises                            | remaining actions of this intent are skipped  |
 | Missing `{name}` at render time (after the static check) | rendered literally as `{name}`            |
 
@@ -131,3 +141,6 @@ python -m eggscript.lint myskill.eggscript           # without installing
 ```
 
 Exit codes: `0` clean, `1` warnings, `2` errors, `3` bad usage.
+
+---
+[← Tutorial](tutorial.md) · [Home](../README.md) · [Cookbook →](cookbook.md)

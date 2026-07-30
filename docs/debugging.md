@@ -22,7 +22,7 @@ p.load_eggscript_file("myskill.eggscript")
 
 Prints every parsed intent: name, layer, slots (name/type/optional),
 utterances, action list. If an action you expected isn't in the list, the
-parser didn't see the line — check for a stray sigil or unclosed code block.
+parser did not see the line. Check for a stray sigil or an unclosed code block.
 
 ## 3. Run the interpreter on it
 
@@ -33,22 +33,21 @@ c.load_eggscript_file("myskill.eggscript")
 c.run()
 ```
 
-This is your fastest feedback loop. The interpreter uses the same matcher
-and action engine as the compiled skill; if it works here, the compiled
-skill should work too. **Reach for the interpreter before you reach for an
-OVOS install.**
+This is the fastest feedback loop. The interpreter uses the same matcher
+and action engine as the compiled skill. If it works here, the compiled
+skill should also work. Use the interpreter before you install on OVOS.
 
 ## 4. The utterance doesn't match anything
 
 In order of likelihood:
 
-- **The intent's layer isn't active.** Check `c.active_layers`. Layer 1 is
-  always active; higher layers only fire after an `@enable N` action.
-- **A typed slot is rejecting the input.** `{n:int}` matches only digits.
+- **The intent's layer is not active.** Check `c.active_layers`. Layer 1 is
+  always active. Higher layers fire only after an `@enable N` action.
+- **A typed slot rejects the input.** `{n:int}` matches only digits.
   `add seven and eight` does not match `add {a:int} and {b:int}`. Drop the
   type annotation, or write a separate word-form intent.
 - **Whitespace.** Templates match the entire input (anchored). `"  hello"`
-  with leading spaces won't match `hello` — strip before passing.
+  with leading spaces does not match `hello`. Strip the input before you pass it.
 - **Capitalization.** Matching is case-insensitive. If this still seems off,
   inspect the generated regex by reading the relevant section of
   `eggscript/interpreters/cli.py`.
@@ -57,8 +56,8 @@ In order of likelihood:
 
 A slot pattern (`.+?`) is permissive. `say count to 5` will match both
 `# parrot` (`say {phrase}`) and `# count to 5`. Intent iteration order
-follows **source order** in the script — earlier intents win ties. Reorder,
-or tighten the patterns.
+follows source order in the script, so earlier intents win ties. Reorder
+the intents, or tighten the patterns.
 
 ## 6. A `{name}` reference triggers a parse error
 
@@ -72,18 +71,18 @@ cannot satisfy a reference in that line. Move the code block above the
 
 ## 7. A code block doesn't seem to mutate `scope`
 
-Only **subscript assignments** are visible — `scope["x"] = 1`, not `x = 1`.
-The latter is a local Python variable inside the block; it disappears when
-the block ends. Same for `session`.
+Only **subscript assignments** are visible: `scope["x"] = 1`, not `x = 1`.
+The latter is a local Python variable inside the block. It disappears when
+the block ends. The same rule applies to `session`.
 
 ## 8. `session` state is "leaking" between sessions
 
-In the reference interpreter `session` is a single dict on the interpreter
-instance — it lives for the entire process. In a compiled OVOS skill,
-`session` is wired to `self.session_data` and is per-OVOS-session as the
-host provides it. Two interpreter loops sharing state is expected; for
-per-conversation isolation, instantiate a new `CliInterpreter` per
-conversation.
+In the reference interpreter, `session` is a single dict on the interpreter
+instance, and it lives for the entire process. In a compiled OVOS skill,
+`session` is wired to `self.session_data` and is per-OVOS-session, as the
+host provides it. Two interpreter loops that share state behave this way
+by design. For per-conversation isolation, create a new `CliInterpreter`
+for each conversation.
 
 ## 9. The compiled skill differs from the interpreter
 
@@ -91,12 +90,13 @@ A few known places where the runtimes diverge:
 
 - **Matching.** The interpreter uses regex+fuzzy fallback (see
   `interpreters/cli.py`). A compiled OVOS skill uses the OVOS NLU
-  pipeline (Adapt / Padatious / etc.) on the generated `.intent` files,
-  which is fuzzier and accepts more variants — but doesn't do typed-slot
-  coercion. Number slots in OVOS skills come out as strings; the
-  generated `__init__.py` coerces them in a try/except, falling back to 0.
-- **Random alternates.** Same `random.choice` mechanism in both, but the
-  seed isn't shared.
+  pipeline (Adapt / Padatious / etc.) on the generated `.intent` files.
+  This pipeline is fuzzier and accepts more variants, but it does not do
+  typed-slot coercion. Number slots in OVOS skills come out as strings.
+  The generated `__init__.py` coerces them in a try/except, and falls
+  back to 0 on failure.
+- **Random alternates.** Both use the same `random.choice` mechanism, but
+  they do not share a seed.
 - **Code blocks.** Identical execution, both use `exec()` with `scope` and
   `session` injected.
 
@@ -120,3 +120,6 @@ pytest tests/ -x -v
 | Generated OVOS skill code         | `eggscript/compilers/skills.py`              |
 | Generated ovoscope tests          | `eggscript/compilers/skills.py`, `_one_test` |
 | Generated standalone chatbot      | `eggscript/compilers/cli.py`                 |
+
+---
+[← Cookbook](cookbook.md) · [Home](../README.md) · [Comparison →](comparison.md)

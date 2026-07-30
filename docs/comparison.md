@@ -62,5 +62,8 @@ Compiled skills are normal Python packages. You can:
 2. Stop regenerating from the `.eggscript` and hand-edit the output.
 3. Delete the `.eggscript` and never look back.
 
-Or never compile at all — the `CliInterpreter` is enough for chatbots,
+Or never compile at all. The `CliInterpreter` is enough for chatbots,
 classroom demos, and prototyping. Eggscript is a tool, not a runtime.
+
+---
+[← Debugging](debugging.md) · [Home](../README.md)

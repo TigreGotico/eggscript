@@ -29,9 +29,9 @@ Create `greet.eggscript`:
 - hi friend
 ```
 
-Five lines (plus metadata). `#` declares an intent named `greet`. The two
-`+` lines are training utterances — phrases that match this intent. The two
-`-` lines are alternate responses; the bot picks one at random.
+Five lines, plus metadata. `#` declares an intent named `greet`. The two
+`+` lines are training utterances, phrases that match this intent. The two
+`-` lines are alternate responses. The bot picks one at random.
 
 ## 3. Run it
 
@@ -62,8 +62,8 @@ Slots capture parts of the user's utterance. Edit the script:
 - nice to meet you {name}
 ```
 
-`{name}` in a `+` line declares a slot; in a `-` line it interpolates the
-captured value. Re-run and try `hello my name is alice` — the bot replies
+`{name}` in a `+` line declares a slot. In a `-` line, it interpolates the
+captured value. Re-run and try `hello my name is alice`. The bot replies
 `nice to meet you alice`.
 
 ## 5. Add a typed slot
@@ -82,9 +82,9 @@ scope["result"] = scope["a"] + scope["b"]
 
 The triple-backtick block is Python. It sees two dicts:
 
-- `scope` — fresh per turn, prefilled with slot values; mutate it to add
+- `scope`: fresh per turn, prefilled with slot values. Mutate it to add
   variables visible to later `-` / `>` lines.
-- `session` — persistent across turns; use it to remember things between
+- `session`: persistent across turns. Use it to remember things between
   intents.
 
 ## 6. Multi-turn conversation with layers
@@ -150,10 +150,13 @@ pytest tests/
 
 ## 9. What to read next
 
-- [language-reference.md](language-reference.md) — every sigil, directive,
+- [language-reference.md](language-reference.md): every sigil, directive,
   and slot form in one page.
-- [cookbook.md](cookbook.md) — patterns for slots, layers, session state,
+- [cookbook.md](cookbook.md): patterns for slots, layers, session state,
   Python interop, and OVOS-specific situations.
-- [debugging.md](debugging.md) — what to do when an utterance doesn't match.
-- [transcripts/](transcripts/) — actual interpreter output for every script
+- [debugging.md](debugging.md): what to do when an utterance does not match.
+- [transcripts/](transcripts/): actual interpreter output for every script
   in `example_scripts/`.
+
+---
+[Home](../README.md) · [Language reference →](language-reference.md)
