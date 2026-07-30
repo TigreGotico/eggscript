@@ -220,3 +220,6 @@ block.
 
 Both branches turn layer 2 back off so subsequent input falls through to
 layer-1 intents. → `example_scripts/joke.eggscript`.
+
+---
+[← Language reference](language-reference.md) · [Home](../README.md) · [Debugging →](debugging.md)
