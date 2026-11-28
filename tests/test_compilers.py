@@ -91,3 +91,47 @@ def test_typed_slot_materialized_with_concrete_value(tmp_path):
     content = test_file.read_text()
     # `add {a:int} and {b:int}` becomes `add 42 and 42`
     assert "add 42 and 42" in content
+
+
+def test_session_survives_across_turns(tmp_path):
+    """`session` persists between turns of a compiled skill, one per OVOS
+    session (spec 8.1) – greet_with_name.eggscript's "who am i"."""
+    pytest.importorskip("ovos_workshop")
+    import importlib
+    import time
+    from ovos_bus_client.message import Message
+    from ovos_bus_client.session import Session
+    from ovos_utils.fakebus import FakeBus
+
+    c = OVOSSkillCompiler()
+    c.load_eggscript(
+        "@name remember me\n\n"
+        "# set\n+ call me {name}\n```\nsession['name'] = scope['name']\n```\n- ok {name}\n\n"
+        "# get\n+ who am i\n```\nscope['known'] = session.get('name', '')\n```\n- you are {known}\n"
+    )
+    pkg = tmp_path / "remember_me"
+    c.export(str(pkg))
+    sys.path.insert(0, str(tmp_path))
+    try:
+        mod = importlib.import_module("remember_me")
+        bus = FakeBus()
+        said = []
+        bus.on("speak", lambda m: said.append(m.data["utterance"]))
+        skill = mod.RememberMeSkill(skill_id=c.skill_id, bus=bus)
+
+        def turn(intent, data, sid):
+            ctx = {"session": Session(sid).serialize()}
+            n = len(said)
+            bus.emit(Message(f"{c.skill_id}:{intent}.intent", data, ctx))
+            for _ in range(50):                 # handlers may run on another thread
+                if len(said) > n:
+                    break
+                time.sleep(0.05)
+
+        turn("set", {"name": "mia"}, "kitchen")
+        turn("get", {}, "kitchen")
+        turn("get", {}, "living-room")      # another conversation: its own session
+        assert [s.strip() for s in said] == ["ok mia", "you are mia", "you are"]
+        skill.shutdown()
+    finally:
+        sys.path.remove(str(tmp_path))
