@@ -62,6 +62,14 @@ setup(
     zip_safe=True,
     keywords='ovos skill builder',
     install_requires=required("requirements.txt"),
+    extras_require={
+        'test': [
+            'pytest',
+            'ovos-bus-client>=2.11.30a1',
+            'ovos-workshop>=9.10.4a1',
+            'ovoscope>=1.13.0a1',
+        ],
+    },
     long_description=long_description,
     long_description_content_type='text/markdown',
     entry_points={
