@@ -103,9 +103,11 @@ def _build_e2e(skill_id, intent_handler, utterance_text, *, session_id, minicrof
             utterance,
             Message(f"{skill_id}.activate", data={},
                     context={"skill_id": skill_id}),
-            Message(f"{skill_id}:{intent_handler}.intent",
+            Message("ovos.intent.matched", data={}, context={"skill_id": skill_id}),
+            Message("ovos.intent.handler.start", data={}, context={"skill_id": skill_id}),
+            Message(f"{skill_id}:{intent_handler}",
                     data={}, context={"skill_id": skill_id}),
-            Message("speak", data={}, context={"skill_id": skill_id}),
+            Message("ovos.utterance.speak", data={}, context={"skill_id": skill_id}),
             Message("ovos.utterance.handled", data={},
                     context={"skill_id": skill_id}),
         ],
@@ -114,6 +116,8 @@ def _build_e2e(skill_id, intent_handler, utterance_text, *, session_id, minicrof
             "mycroft.skill.handler.start",
             "mycroft.skill.handler.complete",
             "enclosure.active_skill",
+            "recognizer_loop:audio_output_start",
+            "ovos.intent.handler.complete",
         ],
         minicroft=minicroft,
         managed=True,
@@ -150,7 +154,7 @@ def test_parrot_slot_capture_e2e(tmp_path_factory):
         messages = test.execute(timeout=15)
         # additionally inspect: at least one speak with utterance containing 'banana'
         speaks = [m for m in messages
-                  if m.msg_type == "speak"
+                  if m.msg_type == "ovos.utterance.speak"
                   and m.context.get("skill_id") == skill_id]
         assert speaks, "no speak emitted from parrot skill"
         spoken = " ".join(m.data.get("utterance", "") for m in speaks).lower()
