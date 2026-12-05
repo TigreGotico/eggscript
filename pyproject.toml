@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61", "wheel", "ovos-utils>=0.15.10a1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ovos-eggscript"
+dynamic = ["version", "readme"]
+description = "A tiny markup language that compiles to an OVOS skill"
+license = {text = "MIT"}
+authors = [
+    {name = "JarbasAi", email = "jarbasai@mailfence.com"}
+]
+keywords = ["ovos", "skill", "builder"]
+dependencies = [
+    "ovos-utils>=0.15.10a1"
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest",
+    "ovos-bus-client>=2.11.30a1",
+    "ovos-workshop>=9.10.4a1",
+    "ovoscope>=1.13.0a1"
+]
+
+[project.urls]
+Homepage = "https://github.com/OpenVoiceOS/eggscript"
+
+[project.scripts]
+eggscript = "eggscript.cli:main"
+eggscript-lint = "eggscript.lint:main"
+
+[tool.setuptools]
+packages = ["eggscript", "eggscript.compilers", "eggscript.interpreters"]
+
+[tool.setuptools.package-data]
+eggscript = ["licenses/*.txt"]
+
+[tool.setuptools.dynamic]
+version = {attr = "eggscript.release.__version__"}
+readme = {file = ["README.md"], content-type = "text/markdown"}
