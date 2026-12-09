@@ -59,9 +59,10 @@ class OVOSSkillCompiler(EggParser):
         intent_files = {f"{handler}.intent": list(intent.utterances)}
 
         body = []
-        # build initial scope from message.data
-        body.append("scope = {}")
-        body.append("session = self.session_data if hasattr(self, 'session_data') else {}")
+        # session survives across turns, one per OVOS session (spec 8.1);
+        # scope starts as {**session, **slot_bindings}
+        body.append("session = self._eggscript_session(message)")
+        body.append("scope = dict(session)")
         for s in intent.slots:
             default = "None" if s.optional else "''"
             if s.type in ("int", "float"):
@@ -139,6 +140,7 @@ class OVOSSkillCompiler(EggParser):
         intent_code, dialog_files, intent_files = self.compile_intents()
         intent_code = "\n".join(intent_code)
         skill_code = f"""\"\"\"Auto-generated from eggscript — do not edit by hand.\"\"\"
+from ovos_bus_client.session import SessionManager
 from ovos_workshop.skills import OVOSSkill
 from ovos_workshop.decorators import (
     layer_intent, enables_layer, disables_layer, resets_layers,
@@ -147,7 +149,13 @@ from ovos_workshop.decorators import (
 
 class {self.skill_class}(OVOSSkill):
     def __init__(self, *args, **kwargs):
+        # the script's `session` dicts, by OVOS session id (spec 8.1)
+        self.session_data = {{}}
         super().__init__(*args, **kwargs)
+
+    def _eggscript_session(self, message):
+        # the script's `session` for the conversation this message belongs to
+        return self.session_data.setdefault(SessionManager.get(message).session_id, {{}})
 {intent_code or '    pass'}
 
 
