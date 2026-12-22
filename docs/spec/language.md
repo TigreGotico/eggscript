@@ -3,7 +3,7 @@
 covers: the normative syntax and runtime semantics of Eggscript
 source: eggscript/parse.py, eggscript/interpreters/cli.py, eggscript/compilers/skills.py
 generated: no
-verify: python3 -c "from eggscript.parse import _RESERVED as r;t=open('docs/spec/language.md').read();assert all(chr(96)+n+chr(96) in t for n in r)"
+verify: python3 -c 'import re,unittest;from eggscript.parse import EggParser,_RESERVED;from eggscript import CliInterpreter as C;t=open("docs/spec/language.md").read();t=t[t.rindex("**Version:**"):];P=lambda s:(lambda e:(e.load_eggscript(s),e)[1])(EggParser());B="# i\n+ a\n- b\n";R=lambda s:unittest.TestCase().assertRaises(Exception,P,s);m=re.findall(r"(?m)^[|] `@(\w+)` ",t);s=re.findall(r"(?m)^[|] `@(\w+) N` ",t);assert len(m)==8 and len(s)==3;[P("@"+d+" x\n"+B) for d in m+["interpreter","compiler"]];assert P("@layer 2\n"+B).intents["i"].layer==2;assert [a for a,_ in P(B+"".join("@"+d+" 2\n" for d in s[1:])).intents["i"].actions][1:]==["enable_layer","disable_layer"];r=re.findall("(?s)The names (.*?) are reserved",t)[0];assert set(re.findall(r"`(\w+)`",r))==set(_RESERVED);R("@nope x\n"+B);R(B+"`"*3+"\nx\n");y=re.findall("(?s)`type` is one of (.*?)[.]",t)[0];assert re.findall(r"`(\w+)`",y)==["str","int","float"];c=C();c.load_eggscript("# i\n+ a\n+ a {n?}\n- b\n");assert c.get_best_intent("a")[1]=={} and "out of `scope`" in t;L=re.findall("(?m)^[|] `(//|[@#+>-])` ",t);assert L==["@","#","+","-",">"]'
 see: ide.md
 -->
 
@@ -243,6 +243,10 @@ searching for another matching utterance or intent.
 
 Optional slots (`?`) that fail to bind take the value `None` (in Python
 hosts) or the host's null equivalent.
+
+Deviation: the reference `CliInterpreter` and the standalone `chatbot.py` leave
+the key out of `scope`. A compiled OVOS skill sets it to `None`. A script that
+must work in both reads the value with `scope.get("name") or "fallback"`.
 
 ---
 

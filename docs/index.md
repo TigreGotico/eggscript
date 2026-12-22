@@ -3,7 +3,7 @@
 covers: the reading order of the docs and one line for each page
 source: docs/
 generated: no
-verify: diff <(cd docs && ls *.md spec/*.md | grep -v '^index.md' | sort) <(grep -o '([a-z/-]*\.md)' docs/index.md | tr -d '()' | sort -u)
+verify: diff <(cd docs && ls *.md spec/*.md | grep -v '^index.md' | sort) <(grep -o '([a-z/-]*\.md)' docs/index.md | tr -d '()' | sort -u) && python3 -c 'import re,sys,subprocess;t=open("docs/index.md").read();c,o=re.findall("```bash\n(.*?)```\n\n```text\n(.*?)```",t,re.S)[-1];r=subprocess.run(["bash","-c",c],capture_output=True,text=True).stdout;sys.exit(r!=o)'
 see: ../README.md
 -->
 

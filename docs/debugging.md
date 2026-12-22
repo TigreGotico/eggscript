@@ -3,7 +3,7 @@
 covers: why a script does not match or reply as expected
 source: eggscript/parse.py, eggscript/lint.py, eggscript/interpreters/cli.py, eggscript/compilers/skills.py
 generated: no
-verify: python3 -c "import re;d=open('docs/debugging.md').read();p=re.findall(r'(?ms)^\x60{3}python\n(.*?)^\x60{3}',d);assert p;[compile(x,'doc','exec') for x in p];[exec(l) for l in re.findall(r'(?m)^from eggscript .*$',d)]"
+verify: python3 -c 'import re,io,sys,os,tempfile,subprocess,contextlib;t=open("docs/debugging.md").read();os.chdir(tempfile.mkdtemp());open("myskill.eggscript","w").write("# hi\n+ hello\n- hey\n");Y=re.findall("(?ms)^```python\n(.*?)^```",t);assert len(Y)==2;sys.stdin=io.StringIO("hello\n");f=io.StringIO();r=contextlib.redirect_stdout(f);r.__enter__();[exec(y,{}) for y in Y];r.__exit__(None,None,None);v=f.getvalue();assert "hi" in v and "bot: hey" in v,v;l=subprocess.run(["bash","-c",re.findall("(?m)^eggscript-lint .*$",t)[0]],capture_output=True,text=True);assert l.returncode==0 and not l.stdout,l;import eggscript;D=os.path.dirname(eggscript.__file__);assert all(os.path.exists(os.path.join(D,p)) for p in re.findall(r"`eggscript/([\w/]+[.]py)`",t))'
 see: comparison.md
 -->
 

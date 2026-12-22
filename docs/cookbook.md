@@ -3,7 +3,7 @@
 covers: patterns for slots, layers, session state and Python code
 source: example_scripts/, eggscript/interpreters/cli.py
 generated: no
-verify: python3 -c "import re;from eggscript import lint;b=re.findall(r'(?ms)^\x60{4}eggscript\n(.*?)^\x60{4}$',open('docs/cookbook.md').read());assert b and not [d for x in b for d in lint(x) if d.severity!='info']"
+verify: python3 -c 'import re,io,contextlib;from eggscript import lint,CliInterpreter as C,OVOSSkillCompiler as S;t=open("docs/cookbook.md").read();b=re.findall("(?ms)^`{4}eggscript\n(.*?)^`{4}$",t);assert b and not [d for x in b for d in lint(x) if d.severity!="info"];g=t.split("## Optional slots\n")[1];s=re.findall("(?ms)^`{4}eggscript\n(.*?)^`{4}$",g)[0];o=re.findall("(?ms)^```text\n(.*?)^```",g)[0];c=C();c.load_eggscript(s);f=io.StringIO();r=contextlib.redirect_stdout(f);r.__enter__();[(print("input:",u),c.execute_intent(*c.get_best_intent(u))) for u in re.findall("input: (.*)",o)];r.__exit__(None,None,None);assert f.getvalue()==o,f.getvalue();d=dict(name=None);exec(re.findall("(?ms)^```\n(.*?)^```$",s)[0],dict(scope=d));assert d["name"]=="stranger";k=S();k.load_eggscript(s);assert "message.data.get(\x27name\x27, None)" in str(k.compile()).replace("\\","")'
 see: examples.md
 -->
 
@@ -188,12 +188,22 @@ the dialog layer.
 + hello
 + hello my name is {name?}
 ```
-scope["name"] = scope.get("name", "stranger")
+scope["name"] = scope.get("name") or "stranger"
 ```
 - hello {name}
 ````
 
-`hello` gives `hello stranger`. Keep the fallback: without it, `eggscript run` stops with `KeyError` when `name` has no value.
+```text
+input: hello
+bot: hello stranger
+input: hello my name is alice
+bot: hello alice
+```
+
+Keep the fallback, and write it with `or`. The two runtimes treat a missing optional slot in different ways:
+
+- `eggscript run` leaves the key out of `scope`. Without the fallback, the reply stops with `KeyError`.
+- A compiled OVOS skill sets the key to `None`. Thus `scope.get("name", "stranger")` gives `None` there, not `stranger`.
 
 ## Speaking and then acting
 

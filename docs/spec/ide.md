@@ -3,7 +3,7 @@
 covers: the requirements for a text IDE and language server
 source: eggscript/lint.py, eggscript/parse.py
 generated: no
-verify: test $(grep -c '^## ' docs/spec/ide.md) -eq 15 && ! python3 -m eggscript.cli lsp >/dev/null 2>&1
+verify: python3 -c 'import re,subprocess,sys;from eggscript.parse import EggParser;from eggscript import lint;t=open("docs/spec/ide.md").read();assert all(re.search("(?m)^#+ "+re.escape(n)+"[. ]",open("docs/spec/"+f).read()) for f,n in re.findall("(language[.]md|ide[.]md) §([0-9.]*[0-9])",t));c=re.findall(r"`eggscript (\w+)`",t);assert set(c)=={"lsp","check","fmt"};h=subprocess.run([sys.executable,"-m","eggscript.cli","--help"],capture_output=True,text=True).stdout;assert not set(c)&set(re.findall("{(.*?)}",h)[0].split(","));k=[int(x) for x in re.findall("(?m)^## (\d+)[.]",t)];assert k==list(range(1,16));assert re.findall(r"(?m)^[|] `markup.(\w+)` *[|] A `(.)`",t)==[("utterance","+"),("dialog","-"),("sequence",">")];assert re.search("`comment.line` *[|] `//`",t);assert any(d.severity=="info" for d in lint("# i\n+ a\n- b\n")) or lint("# i\n+ a\n")'
 see: visual-editor.md
 -->
 

@@ -3,7 +3,7 @@
 covers: the requirements for a block editor that emits Eggscript
 source: eggscript/parse.py
 generated: no
-verify: test $(grep -c '^## ' docs/spec/visual-editor.md) -eq 14 && python3 -c 'import eggscript.parse'
+verify: python3 -c 'import re;t=open("docs/spec/visual-editor.md").read();from eggscript.parse import EggParser;P=lambda s:(lambda e:(e.load_eggscript(s),e)[1])(EggParser());assert all(re.search("(?m)^#+ "+re.escape(n)+"[. ]",open("docs/spec/"+f).read()) for f,n in re.findall("(language[.]md|ide[.]md) §([0-9.]*[0-9])",t));k=[int(x) for x in re.findall("(?m)^## (\d+)[.]",t)];assert k==list(range(1,15));m=re.findall(r"(?m)^> @(\w+) <\1>$",t);assert len(m)==4;l=re.findall(r"Emits `@(\w+) N`",t);e=re.findall(r"Emits `@(\w+) N` / `@(\w+) N`",t)[0];d=re.findall("Emits (`{name.*?), with optional",t)[0];s=re.findall("`({.*?})`",d);assert len(s)==3;p=P("".join("@"+x+" v\n" for x in m)+"@"+l[0]+" 2\n# i\n"+"".join("+ %s %s\n"%(n,x.replace("name","s%d"%n)) for n,x in enumerate(s))+"- b\n> c\n"+"".join("@"+x+" 2\n" for x in e));i=p.intents["i"];assert i.layer==2 and [x.type for x in i.slots]==["str","int","float"] and [a for a,_ in i.actions]==["speak","sequence","enable_layer","disable_layer"]'
 see: language.md
 -->
 
