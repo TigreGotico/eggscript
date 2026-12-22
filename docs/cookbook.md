@@ -1,36 +1,41 @@
 # Cookbook
+<!-- agent-hint
+covers: patterns for slots, layers, session state and Python code
+source: example_scripts/, eggscript/interpreters/cli.py
+generated: no
+verify: python3 -c "import re;from eggscript import lint;b=re.findall(r'(?ms)^\x60{4}eggscript\n(.*?)^\x60{4}$',open('docs/cookbook.md').read());assert b and not [d for x in b for d in lint(x) if d.severity!='info']"
+see: examples.md
+-->
 
-Patterns to copy. Every recipe has a runnable example under
-`example_scripts/`, and a captured transcript under `docs/transcripts/`.
+This page holds patterns to copy. Several recipes name a script in `example_scripts/`, and [Examples](examples.md) shows its output.
 
 ## Multiple training phrases, one response
 
-```eggscript
+````eggscript
 # weather
 + what is the weather like
 + how is the weather
 + how does it look outside
 - i do not know how to check the weather
-```
+````
 
-Three utterances, one dialog. → `example_scripts/dialogs.eggscript`,
-`docs/transcripts/dialogs.md`.
+Three utterances, one dialog. → `example_scripts/dialogs.eggscript`.
 
 ## Random response from a pool (`-` alternates)
 
-```eggscript
+````eggscript
 # greet
 + hello
 - hi
 - hello there
 - howdy
-```
+````
 
 Sibling `-` lines are alternates; the runtime picks one at random.
 
 ## Multiple ordered responses (`>` sequence)
 
-```eggscript
+````eggscript
 # count to five
 + count to five
 > 1
@@ -38,37 +43,37 @@ Sibling `-` lines are alternates; the runtime picks one at random.
 > 3
 > 4
 > 5
-```
+````
 
 Every `>` line is spoken, in order, in one turn.
 
 ## Capturing a slot
 
-```eggscript
+````eggscript
 # echo
 + say {phrase}
 - {phrase}
-```
+````
 
 → `example_scripts/parrot.eggscript`.
 
 ## Typed slots with arithmetic
 
-```eggscript
+````eggscript
 # add
 + add {a:int} and {b:int}
 ```
 scope["result"] = scope["a"] + scope["b"]
 ```
 - {a} plus {b} is {result}
-```
+````
 
 `{a:int}` makes the slot pattern `-?\d+` and coerces to a Python `int`.
 Non-numeric input simply doesn't match this intent. → `example_scripts/math.eggscript`.
 
 ## Remembering across turns (`session`)
 
-```eggscript
+````eggscript
 # remember name
 + my name is {name}
 ```
@@ -82,13 +87,13 @@ session["name"] = scope["name"]
 scope["known"] = session.get("name")
 ```
 - you told me your name was {known}
-```
+````
 
 `session` is a dict that survives across turns. → `example_scripts/greet_with_name.eggscript`.
 
 ## Mutating a list across turns
 
-```eggscript
+````eggscript
 # add item
 + add {item} to my list
 ```
@@ -96,13 +101,13 @@ session.setdefault("items", []).append(scope["item"])
 scope["count"] = len(session["items"])
 ```
 - added {item} — {count} items now
-```
+````
 
 → `example_scripts/shopping_list.eggscript`.
 
 ## Branching responses from a code block
 
-```eggscript
+````eggscript
 # divide
 + divide {a:float} by {b:float}
 ```
@@ -112,14 +117,14 @@ else:
     scope["result"] = round(scope["a"] / scope["b"], 4)
 ```
 - {a} divided by {b} is {result}
-```
+````
 
 The code block can write whatever string makes sense; the `-` line just
 interpolates it. → `example_scripts/math.eggscript`.
 
 ## Multi-turn conversation (layers)
 
-```eggscript
+````eggscript
 # start
 + play a guessing game
 ```
@@ -139,14 +144,14 @@ else:
     scope["verdict"] = "wrong"
 ```
 - {verdict}
-```
+````
 
 The `@enable 2` action turns on layer 2 when "play a guessing game" fires;
 until then `is it 5` cannot match. → `example_scripts/guessing_game.eggscript`.
 
 ## Random choice without bias toward `-` alternates
 
-```eggscript
+````eggscript
 # coin
 + flip a coin
 ```
@@ -154,14 +159,15 @@ import random
 scope["side"] = random.choice(["heads", "tails"])
 ```
 - it landed on {side}
-```
+````
 
-`-` alternates pick a *line*; if you want to pick a value and then render it,
-do that in the code block. → `example_scripts/coin_flip.eggscript`.
+`-` alternates pick a *line*. To pick a value and then say it, choose the value in the code block. → `example_scripts/coin_flip.eggscript`.
 
 ## Calling external APIs
 
-```eggscript
+This recipe needs the `requests` package, which Eggscript does not install, and network access.
+
+````eggscript
 # weather
 + how is the weather in {city}
 ```
@@ -170,26 +176,28 @@ r = requests.get(f"https://wttr.in/{scope['city']}?format=%t")
 scope["temp"] = r.text.strip()
 ```
 - it is {temp} in {city}
-```
+````
 
 `scope[...]` and `session[...]` are the entire interface between Python and
 the dialog layer.
 
 ## Optional slots
 
-```eggscript
+````eggscript
 # greet maybe by name
 + hello
 + hello my name is {name?}
-- hello {name}
 ```
+scope["name"] = scope.get("name", "stranger")
+```
+- hello {name}
+````
 
-If `{name?}` doesn't bind, it renders as `{name}` literally. Use a code
-block if you want a fallback ("hello stranger").
+`hello` gives `hello stranger`. Keep the fallback: without it, `eggscript run` stops with `KeyError` when `name` has no value.
 
 ## Speaking and then acting
 
-```eggscript
+````eggscript
 # bye
 + goodbye
 - see you later
@@ -197,14 +205,13 @@ block if you want a fallback ("hello stranger").
 import sys
 sys.exit(0)
 ```
-```
+````
 
-Actions execute in source order. The `-` line runs first, then the code
-block.
+Actions run in source order. The `-` line runs first, then the code block. `sys.exit` ends the whole process, so use this only in a terminal chatbot.
 
 ## Disabling a layer when you're done
 
-```eggscript
+````eggscript
 @layer 2
 # yes
 + yes
@@ -216,10 +223,10 @@ block.
 + no
 - ok, cancelled
 @disable 2
-```
+````
 
 Both branches turn layer 2 back off so subsequent input falls through to
 layer-1 intents. → `example_scripts/joke.eggscript`.
 
 ---
-[← Language reference](language-reference.md) · [Home](../README.md) · [Debugging →](debugging.md)
+[← Language reference](language-reference.md) · [Home](index.md) · [Examples →](examples.md)

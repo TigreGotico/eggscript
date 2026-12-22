@@ -1,7 +1,14 @@
 # Eggscript Language Specification
+<!-- agent-hint
+covers: the normative syntax and runtime semantics of Eggscript
+source: eggscript/parse.py, eggscript/interpreters/cli.py, eggscript/compilers/skills.py
+generated: no
+verify: python3 -c "from eggscript.parse import _RESERVED as r;t=open('docs/spec/language.md').read();assert all(chr(96)+n+chr(96) in t for n in r)"
+see: ide.md
+-->
 
 **Version:** 0.2
-**Status:** Draft — pre-1.0, syntax may still change pending real-world skill ports.
+**Status:** Draft, before 1.0. The syntax can change.
 
 This document defines the lexical structure, grammar, and runtime semantics of
 Eggscript. It is normative: a conforming parser, interpreter, or compiler must
@@ -14,16 +21,16 @@ behave as described here, or document a deviation.
 Eggscript is a line-oriented markup language for declaring conversational
 intents and the dialog/action graph that handles them. A script declares:
 
-- script-level metadata (skill name, author, license, ...);
+- script-level metadata (skill name, author, license, ...).
 - a set of **intents**, each with one or more training **utterances**, zero or
   more typed **slots**, and an ordered list of **actions** (speak a dialog,
   speak a sequence, enable/disable an intent layer, or execute Python code).
 
 A script is consumed in one of two modes:
 
-- **Interpreted** — executed directly by a host (e.g. a CLI loop) that reads
+- **Interpreted**: executed directly by a host (e.g. a CLI loop) that reads
   user utterances and runs the matched intent's actions.
-- **Compiled** — translated to source code in a target environment (e.g. an
+- **Compiled**: translated to source code in a target environment (e.g. an
   OVOS skill package) whose runtime exhibits the same observable behavior.
 
 Both modes share the AST and semantics described in this document.
@@ -56,7 +63,7 @@ by its first character or token:
 | `-`            | dialog            |
 | `>`            | sequence          |
 | ` ``` `        | code-fence        |
-| anything else  | (only legal inside an open code block; otherwise an error) |
+| anything else  | (legal only inside an open code block, else an error) |
 
 Indentation is **not** significant. The parser treats `    - foo` and `- foo`
 identically. Authors may indent for readability.
@@ -82,8 +89,8 @@ end-of-file is an error.
 ## 3. Grammar
 
 The following EBNF describes the surface syntax. Terminals in `"…"` are
-literal text; `WS` is one or more spaces/tabs; `NL` is a line terminator;
-identifiers `LOWERID` match `[a-z_][a-z0-9_]*`; `INT` matches `-?[0-9]+`.
+literal text. `WS` is one or more spaces or tabs. `NL` is a line terminator.
+Identifiers `LOWERID` match `[a-z_][a-z0-9_]*`. `INT` matches `-?[0-9]+`.
 
 ```
 script         = { line } ;
@@ -144,11 +151,12 @@ parser but have no defined effect in v0.2.
 
 | Directive    | Argument   | Effect                                                                                                  |
 |--------------|------------|---------------------------------------------------------------------------------------------------------|
-| `@layer N`   | integer ≥1 | The **next** `#` intent header is placed in layer `N`. Consumed once; resets to 1 after the next intent. |
+| `@layer N`   | integer ≥1 | The **next** `#` intent header is placed in layer `N`. Consumed once. The value resets to 1 after the next intent. |
 | `@enable N`  | integer ≥1 | Append an `enable_layer(N)` action to the current intent. Must appear inside an intent.                 |
 | `@disable N` | integer ≥1 | Append a `disable_layer(N)` action to the current intent. Must appear inside an intent.                 |
 
-An unknown directive is a parse error.
+An unknown directive is a parse error. The reference parser accepts any integer
+for `N` and does not reject a value below 1.
 
 ---
 
@@ -156,10 +164,10 @@ An unknown directive is a parse error.
 
 ### 5.1 Intent header
 
-`# <name>` opens a new intent. The name is the rest of the line after the
+`# <name>` opens an intent. The name is the rest of the line after the
 `#`, with surrounding whitespace stripped, and must be non-empty. Two intents
-with the same name in the same script is undefined behavior; implementations
-should warn.
+with the same name in the same script is undefined behavior. An implementation
+should warn. In the reference parser, the later intent replaces the earlier one.
 
 The intent's **layer** is the value of the most recent unconsumed `@layer N`
 directive (default `1`).
@@ -172,7 +180,7 @@ following lines contribute to that intent's body, in source order:
 - `+ <utterance>` appends a training utterance and may declare slots.
 - `- <text>` appends to an **alternates group**: a consecutive run of `-`
   lines collapses into a single `speak` action whose payload is the list of
-  texts; the runtime picks one at random.
+  texts. The runtime picks one at random.
 - `> <text>` appends to a **sequence group**: a consecutive run of `>` lines
   collapses into a single `sequence` action whose payload is the list of
   texts, spoken in order.
@@ -184,7 +192,7 @@ sequence groups but does not itself emit an action on the intent.
 
 A `+` line, an intent header, a code block, or a structural directive
 **flushes** any open alternates or sequence group, sealing it into a single
-action before the new line is processed.
+action before the parser processes that line.
 
 ---
 
@@ -196,7 +204,8 @@ A slot is **declared** by `{name[:type][?]}` in an utterance (`+`) line:
 
 - `name` matches `[a-z_][a-z0-9_]*`.
 - `type` is one of `str` (default), `int`, `float`. Implementations may
-  define additional types but must accept these three.
+  define additional types but must accept these three. The reference parser
+  accepts any type name and treats an unknown one as `str`.
 - `?` marks the slot **optional**.
 
 Re-declaring a slot in the same intent with a different `type` or
@@ -240,7 +249,7 @@ hosts) or the host's null equivalent.
 ## 7. Utterance matching
 
 A conforming interpreter or compiled runtime, given a user input string `u`
-and the set of intents whose `layer` is currently active:
+and the set of intents whose `layer` is active:
 
 1. For each intent (in script order), for each utterance template:
    a. Build a pattern from the template by converting each `{name}` slot to
@@ -253,7 +262,7 @@ and the set of intents whose `layer` is currently active:
 2. If no intent matched exactly, an implementation **may** apply a fuzzy
    fallback over intents with **no** slots, selecting the best-scoring
    utterance. Implementations that do so should document the algorithm.
-3. If still no intent matched, the runtime reports "no match"; behavior is
+3. If still no intent matched, the runtime reports "no match". The behavior is
    implementation-defined.
 
 ---
@@ -264,13 +273,14 @@ and the set of intents whose `layer` is currently active:
 
 Two dictionaries are visible to a running intent:
 
-- **`scope`** — created fresh at the start of each intent execution.
+- **`scope`**: created fresh at the start of each intent execution.
   Initialized as `{ **session, **slot_bindings }`. Lives until the intent's
   actions finish.
-- **`session`** — persistent across turns. Survives until any layer that was
+- **`session`**: persistent across turns. Survives until any layer that was
   active when it was first written is disabled, at which point an
   implementation **may** purge keys associated with that layer. (v0.2 does
-  not require key-level tracking; a single dict per script is conformant.)
+  not require key-level tracking. A single dict per script is conformant.)
+  A compiled OVOS skill keeps one dict for each OVOS session.
 
 ### 8.2 Action execution order
 
@@ -279,14 +289,14 @@ AST, which is the order they appeared in source.
 
 ### 8.3 Action semantics
 
-- `speak(alternates)` — pick one element uniformly at random; render it as a
-  dialog template (§8.5) using the current `scope`; output it as the bot's
+- `speak(alternates)`: pick one element uniformly at random. Render it as a
+  dialog template (§8.5) with the `scope` values. Output it as the bot's
   utterance.
-- `sequence(lines)` — for each line, render it and output it, in order.
-- `enable_layer(N)` — add `N` to the active-layer set if absent.
-- `disable_layer(N)` — remove `N` from the active-layer set if present.
-- `code(text)` — execute `text` as Python source in a namespace containing
-  the live `scope` and `session` dicts; mutations to `scope`/`session` via
+- `sequence(lines)`: for each line, render it and output it, in order.
+- `enable_layer(N)`: add `N` to the active-layer set if absent.
+- `disable_layer(N)`: remove `N` from the active-layer set if present.
+- `code(text)`: execute `text` as Python source in a namespace containing
+  the live `scope` and `session` dicts. Mutations to `scope`/`session` via
   assignment (`scope["x"] = …`) are visible to subsequent actions in the
   same intent. Bare local assignments (`x = …`) are not.
 
@@ -295,7 +305,7 @@ AST, which is the order they appeared in source.
 The parser inspects each `code` action body with a regular expression that
 matches `scope["name"] =` or `scope['name'] =`. Any such name is added to
 the set of identifiers considered "defined for subsequent dialog references."
-This is the **only** static analysis applied to code blocks; richer
+This is the **only** static analysis applied to code blocks. Richer
 assignments (e.g. `scope.update(...)`, attribute mutation) are not detected
 and will cause a parse error if referenced in a later `-`/`>` line.
 
@@ -304,13 +314,17 @@ and will cause a parse error if referenced in a later `-`/`>` line.
 A dialog or sequence line is rendered by substituting each `{name}` with the
 current value of `scope[name]`. A `{name}` whose key is missing at render
 time is rendered as the literal text `{name}` (no exception is raised at
-runtime — the parse-time check is the only enforcement).
+runtime. The parse-time check is the only enforcement).
+
+Deviation: the reference `CliInterpreter` raises `KeyError` for a missing key
+and stops. The compiled standalone chatbot renders the literal text.
 
 ### 8.6 Failure modes
 
 - An exception inside a `code` action terminates the current intent's
-  remaining actions; the host should log the exception. The bot remains
-  alive and continues to the next turn.
+  remaining actions. The host should log the exception. The bot remains
+  alive and continues to the next turn. The handler of a compiled OVOS skill
+  does not catch the exception.
 - A type-coercion failure during matching causes the intent not to match
   (§6.4).
 
@@ -337,9 +351,13 @@ produce on the same script.
 
 The reference distribution provides:
 
-- `CliCompiler` — emits a self-contained Python chatbot.
-- `OVOSSkillCompiler` — emits an OVOS skill package (intent files, dialog
-  files, `__init__.py`, `setup.py`, `MANIFEST.in`, `LICENSE`).
+- `CliCompiler`: emits a self-contained Python chatbot.
+- `OVOSSkillCompiler`: emits an OVOS skill package (intent files, dialog
+  files, `__init__.py`, `pyproject.toml`, `tests/`, `LICENSE`).
+
+The OVOS host does the matching for a compiled skill, so the set of inputs that
+match can differ from the reference interpreter. See
+[Debugging](../debugging.md).
 
 ---
 
@@ -368,10 +386,13 @@ subclass of `ValueError`) for all of the above.
 The following are **not** part of v0.2 but are candidate additions to a
 future revision. They are listed here so authors avoid colliding with them:
 
-- `@import path` — splice another `.eggscript` file in.
+- `@import path`: splice another `.eggscript` file in.
 - `if`/`else` blocks inside an intent body.
 - `@context` / `@no-context` for OVOS context decorators.
 - Richer slot types: `entity:foo`, `regex:/…/`, `oneof(a, b, c)`.
 - A `?` line prefix for clarifying questions when an optional slot is unset.
 
 Until standardized, scripts must not rely on these.
+
+---
+[← Comparison](../comparison.md) · [Home](../index.md) · [IDE spec →](ide.md)

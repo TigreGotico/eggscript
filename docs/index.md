@@ -1,71 +1,46 @@
 # Eggscript documentation
+<!-- agent-hint
+covers: the reading order of the docs and one line for each page
+source: docs/
+generated: no
+verify: diff <(cd docs && ls *.md spec/*.md | grep -v '^index.md' | sort) <(grep -o '([a-z/-]*\.md)' docs/index.md | tr -d '()' | sort -u)
+see: ../README.md
+-->
 
-Eggscript is a small markup language that compiles to an OVOS skill. The goal
-is **30 seconds to a working chatbot, 30 minutes to a real OVOS skill**.
+Eggscript turns one text file of intents and replies into a terminal chatbot or an OVOS skill.
 
-This directory is organised around how you arrive:
-
-| If you want to…                                            | Start here                                |
-|------------------------------------------------------------|-------------------------------------------|
-| Write your first script                                    | [tutorial.md](tutorial.md)                |
-| Look up syntax / sigils / slot types                       | [language-reference.md](language-reference.md) |
-| See a pattern (slots, layers, session state, Python interop) | [cookbook.md](cookbook.md)              |
-| Figure out why your script isn't matching                  | [debugging.md](debugging.md)              |
-| Compare to padatious / regex intents                       | [comparison.md](comparison.md)            |
-| Read the normative spec                                    | [spec/language.md](spec/language.md)      |
-| Build an IDE or a Blockly-style editor                     | [spec/ide.md](spec/ide.md), [spec/visual-editor.md](spec/visual-editor.md) |
-| See real interpreter output for each example               | [transcripts/](transcripts/)              |
-| Browse examples                                            | the [`example_scripts/`](../example_scripts) directory |
-
-## What ships in this repo
-
-```
-eggscript/                package source
-  parse.py                v0.2 parser → AST
-  lint.py                 static analyzer (`python -m eggscript.lint`)
-  interpreters/cli.py     run a script in the terminal
-  compilers/cli.py        emit a standalone chatbot
-  compilers/skills.py     emit an OVOS skill + pyproject.toml + ovoscope tests
-example_scripts/          11 .eggscript files covering every language feature
-docs/                     this directory
-  spec/                   normative specs (language, IDE, visual editor)
-  transcripts/            captured interpreter sessions, one per example
+```mermaid
+flowchart LR
+    A[.eggscript file] --> B[parser]
+    B --> C[linter]
+    B --> D[CLI interpreter]
+    B --> E[standalone chatbot.py]
+    B --> F[OVOS skill package and tests]
 ```
 
-## At a glance
+## Quickstart
 
-```eggscript
-@name greet
+Install from a clone, as the [README](../README.md#install) shows. Then run an example script from the root of the clone:
 
-# greet
-+ hello
-+ hi
-- hello there
-- hi friend
-
-# greet by name
-+ hello my name is {name}
-+ i am {name}
-```
-session["name"] = scope["name"]
-```
-- nice to meet you {name}
+```bash
+echo "say hello world" | eggscript run example_scripts/parrot.eggscript
 ```
 
-Compile it:
-
-```python
-from eggscript import OVOSSkillCompiler
-c = OVOSSkillCompiler()
-c.load_eggscript_file("greet.eggscript")
-c.export("ovos-skill-greet/")   # skill + pyproject.toml + tests/test_*.py
+```text
+input: bot: you said hello world
+input: 
 ```
 
-Or run it in the terminal:
+## Pages
 
-```python
-from eggscript import CliInterpreter
-c = CliInterpreter()
-c.load_eggscript_file("greet.eggscript")
-c.run()
-```
+| Page | What you get there |
+| :--- | :--- |
+| [Tutorial](tutorial.md) | From an empty file to an OVOS skill |
+| [Language reference](language-reference.md) | Line sigils, directives, slots, commands and linter |
+| [Cookbook](cookbook.md) | Patterns for slots, layers, session state and Python code |
+| [Examples](examples.md) | The scripts in `example_scripts/` with their interpreter output |
+| [Debugging](debugging.md) | What to do when a script does not behave |
+| [Comparison](comparison.md) | When to use Eggscript |
+| [Language specification](spec/language.md) | The normative syntax and runtime rules |
+| [IDE specification](spec/ide.md) | Requirements for a text editor and language server |
+| [Visual editor specification](spec/visual-editor.md) | Requirements for a block editor |
