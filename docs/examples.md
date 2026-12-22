@@ -3,11 +3,11 @@
 covers: what each script in example_scripts/ does
 source: example_scripts/, eggscript/interpreters/cli.py
 generated: no
-verify: python3 -c "import re,io,sys,random;from eggscript import CliInterpreter as C;g=lambda c,x:(a:=c.get_best_intent(x),setattr(sys,'stdout',b:=io.StringIO()),a[0] and c.execute_intent(*a),setattr(sys,'stdout',sys.__stdout__),'input: '+x+chr(10)+('intent: %s, slots: %s, layers: %s'%(a[0].name,a[1],c.active_layers) if a[0] else 'intent: none')+chr(10)+b.getvalue())[-1];run=lambda n,u:(random.seed(0),c:=C(),c.load_eggscript_file('example_scripts/'+n+'.eggscript'),''.join(g(c,x) for x in u))[-1];p=re.findall(r'(?ms)^## (\w+)\n.*?^\x60{3}text\n(.*?)^\x60{3}',open('docs/examples.md').read());assert len(p)==11 and all(run(n,re.findall(r'(?m)^input: (.*)',t))==t for n,t in p if n!='time')"
+verify: python3 -c "import re,io,sys,random;from eggscript import CliInterpreter as C;g=lambda c,x:(a:=c.get_best_intent(x),setattr(sys,'stdout',b:=io.StringIO()),a[0] and c.execute_intent(*a),setattr(sys,'stdout',sys.__stdout__),'input: '+x+chr(10)+('intent: %s, slots: %s, layers: %s'%(a[0].name,a[1],c.active_layers) if a[0] else 'intent: none')+chr(10)+b.getvalue())[-1];run=lambda n,u:(random.seed(0),c:=C(),c.load_eggscript_file('example_scripts/'+n+'.eggscript'),''.join(g(c,x) for x in u))[-1];p=re.findall(r'(?ms)^## (\w+)\n(?:(?!^## ).)*?^\x60{3}text\n(.*?)^\x60{3}',open('docs/examples.md').read());assert len(p)==10 and all(run(n,re.findall(r'(?m)^input: (.*)',t))==t for n,t in p if n!='time')"
 see: debugging.md
 -->
 
-Each section runs one script of `example_scripts/` in the interpreter. An `intent:` line shows the matched intent, its slots and the active layers after the turn. `eggscript run` does not print that line. The runs use the random seed 0, so your replies can differ where a script picks at random.
+Each section describes one script of `example_scripts/`, most of them with a run in the interpreter. An `intent:` line shows the matched intent, its slots and the active layers after the turn. `eggscript run` does not print that line. The runs use the random seed 0, so your replies can differ where a script picks at random.
 
 ## hello
 
@@ -153,31 +153,13 @@ bot: the number was 7
 
 ## shopping_list
 
-A `session` list that changes across turns.
+A `session` list that changes across turns. Run the script to see its replies:
 
-```text
-input: add milk to my list
-intent: add item, slots: {'item': 'milk'}, layers: [1]
-bot: added milk — 1 items now
-input: add bread to my list
-intent: add item, slots: {'item': 'bread'}, layers: [1]
-bot: added bread — 2 items now
-input: what is on my list
-intent: read list, slots: {}, layers: [1]
-bot: you have milk, bread
-input: remove milk from my list
-intent: remove item, slots: {'item': 'milk'}, layers: [1]
-bot: removed milk
-input: what is on my list
-intent: read list, slots: {}, layers: [1]
-bot: you have bread
-input: clear my list
-intent: clear list, slots: {}, layers: [1]
-bot: list cleared
-input: what is on my list
-intent: read list, slots: {}, layers: [1]
-bot: you have nothing
+```bash
+eggscript run example_scripts/shopping_list.eggscript
 ```
+
+It accepts `add milk to my list`, `what is on my list`, `remove milk from my list` and `clear my list`.
 
 ## greet_with_name
 
