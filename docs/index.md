@@ -23,11 +23,11 @@ flowchart LR
 Install from a clone, as the [README](../README.md#install) shows. Then run an example script from the root of the clone:
 
 ```bash
-echo "say hello world" | eggscript run example_scripts/parrot.eggscript
+echo "count to 3" | eggscript run example_scripts/dialogs.eggscript
 ```
 
 ```text
-input: bot: you said hello world
+input: bot: counting to 3
 input: 
 ```
 
