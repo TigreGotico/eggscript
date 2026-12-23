@@ -1,7 +1,13 @@
 # Language reference
+<!-- agent-hint
+covers: the syntax, the runtime rules and the commands
+source: eggscript/parse.py, eggscript/interpreters/cli.py, eggscript/lint.py, eggscript/cli.py
+generated: no
+verify: python3 -c "import re;from eggscript import lint;b=re.findall(r'(?ms)^\x60{4}eggscript\n(.*?)^\x60{4}$',open('docs/language-reference.md').read());assert b and not [d for x in b for d in lint(x) if d.severity=='error']"
+see: cookbook.md
+-->
 
-One-page cheat sheet. For the normative version see
-[spec/language.md](spec/language.md).
+This page lists the syntax, the runtime rules and the commands. The normative text is the [language specification](spec/language.md).
 
 ## Line sigils
 
@@ -16,15 +22,15 @@ Every non-comment, non-blank line starts with exactly one of:
 
 | Sigil    | Purpose                                                            |
 |----------|--------------------------------------------------------------------|
-| `-`      | bot response, consecutive `-` lines are **alternates** (pick one)  |
-| `>`      | bot response, consecutive `>` lines are **sequential** (say all)   |
-| ` ``` `  | open/close a Python code block                                     |
+| `-`      | bot reply. Consecutive `-` lines are **alternates** (pick one)  |
+| `>`      | bot reply. Consecutive `>` lines are a **sequence** (say all)   |
+| ` ``` `  | open or close a Python code block                                  |
 
 Indentation is not significant. It is cosmetic only.
 
 ## Directives
 
-### Metadata (set once, anywhere)
+### Metadata (anywhere in the file, the last value wins)
 
 | Directive   | Effect                                       |
 |-------------|----------------------------------------------|
@@ -37,8 +43,10 @@ Indentation is not significant. It is cosmetic only.
 |-------------|----------------------------------------------|
 | `@url`      | repository or project URL                    |
 | `@version`  | skill version string                         |
-| `@lang`     | BCP-47 language tag (default `en-us`)        |
-| `@pkgname`  | override generated python package name       |
+| `@lang`     | language tag for the generated `dialog/` and `vocab/` folders (default `en-us`) |
+| `@pkgname`  | name of the generated Python distribution    |
+
+The OVOS skill compiler uses `Egg Script Skill` without `@name`, and the host name of the machine without `@author`. It copies the license text whose file name in `eggscript/licenses/` matches `@license` without case, for example `MIT` or `gpl3`. Another value gives only a copyright line.
 
 ### Structural (affect intents)
 
@@ -50,17 +58,24 @@ Indentation is not significant. It is cosmetic only.
 
 ## Intents
 
-```eggscript
-@layer 2                 ← (optional) gate this intent behind layer 2
-# my intent name         ← intent header
-+ first training phrase  ← required: at least one + line
+````eggscript
+// optional: this intent is in layer 2
+@layer 2
+# my intent name
+// training utterances
++ first training phrase
 + another phrase
-- a response             ← optional: zero or more - or > or code-block lines
+// alternates
+- a response
 - alternative response
-> sequential line 1      ← `>` lines speak all of them, in order
+// sequence
+> sequential line 1
 > sequential line 2
-@enable 3                ← optional: layer toggles attached to this intent
-```
+// optional layer toggle
+@enable 3
+````
+
+An intent without a `+` line never matches, and the linter warns. Two intents with one name keep only the later one.
 
 ## Slots
 
@@ -78,37 +93,38 @@ Indentation is not significant. It is cosmetic only.
 | `{name?}`      | optional string                                      |
 | `{name:int?}`  | optional and typed                                   |
 
-Slot names match `[a-z_][a-z0-9_]*` and are **intent-local**.
+Slot names match `[a-z_][a-z0-9_]*` and are **intent-local**. The parser reads an unknown type name, such as `{x:date}`, as `str`.
+
+One utterance with `{name?}` still needs text for `name`. An optional slot is absent only when another utterance of the intent, without the slot, matches.
 
 Reserved names (cannot be used as slots): `scope`, `session`, `lang`,
 `intent`, `layer`.
 
 ### Reference (in `-` / `>` / code blocks)
 
-`{name}` interpolates the value of `scope[name]`. A `{name}` that doesn't
+`{name}` gives the value of `scope[name]`. A `{name}` that doesn't
 match any declared slot **or** any `scope["name"] = …` assignment in a
-prior code block of the same intent is a **parse-time error**.
+prior code block of the same intent is a **parse-time error**. The check is a text search, so a `scope["name"] == value` comparison also satisfies it.
 
 ## Python code blocks
 
-Fenced with triple backticks. Inside, two dicts are visible:
+A block is fenced with triple backticks. It sees two dictionaries:
 
-- `scope`: built fresh per turn from slot values, and it persists for the
-  duration of one intent's actions. Mutations are visible to later `-` /
-  `>` lines.
-- `session`: persists across turns. Use it to remember user state.
+- `scope`: built for each turn from `session` and then the slot values. It lasts for the actions of one intent. Later `-` and `>` lines see its changes.
+- `session`: stays across turns. The interpreter keeps one for each `CliInterpreter` object. A compiled OVOS skill keeps one for each OVOS session.
 
-```eggscript
+````eggscript
+# count
 + count {n:int}
 ```
 scope["double"] = scope["n"] * 2
 session["last_count"] = scope["n"]
 ```
 - {n} doubled is {double}
-```
+````
 
 Bare local assignments (`x = …`) inside the block are **not** visible to
-dialog lines. Only `scope[...]` and `session[...]` writes are.
+reply lines. Write to `scope[...]` to give a value to a reply line.
 
 ## Action execution order
 
@@ -122,25 +138,51 @@ Layer 1 is always active. An intent in layer `N>1` can match only when its
 layer is in the active set. `@enable` / `@disable` actions update the active
 set when the intent fires.
 
+## Matching
+
+The interpreter strips the input, then matches it against each utterance of the active intents in source order. A match covers the whole input and ignores case. When nothing matches, it picks the active intent **without slots** that has the closest utterance. This fallback has no score threshold. You see `(no matching intent)` only when no active intent is slot-free.
+
+A compiled OVOS skill gives the `.intent` files to the OVOS pipeline, which does its own matching.
+
 ## Failure modes
 
-| When                                                | What happens                                  |
-|-----------------------------------------------------|-----------------------------------------------|
-| `{name}` reference has no source                    | parse-time error (refuses to load)            |
-| Typed slot coercion fails (`{n:int}` got "five")    | intent does not match, runtime keeps looking  |
-| Python code block raises                            | remaining actions of this intent are skipped  |
-| Missing `{name}` at render time (after the static check) | rendered literally as `{name}`            |
+| When | Result |
+| :--- | :--- |
+| `{name}` reference has no source | parse-time error, the file does not load |
+| A typed slot does not fit (`{n:int}` gets `five`) | the intent does not match, and the search continues |
+| A code block raises an exception (interpreter and `chatbot.py`) | the remaining actions of the intent do not run |
+| `{name}` has no value when a reply is said | `eggscript run` stops with `KeyError`. `chatbot.py` says `{name}` as text |
 
-## CLI
+## Commands
 
 ```bash
-eggscript-lint myskill.eggscript              # lint
-eggscript-lint --format json myskill.eggscript
-eggscript-lint -Werror --no-info myskill.eggscript   # CI
-python -m eggscript.lint myskill.eggscript           # without installing
+eggscript lint myskill.eggscript           # static checks
+eggscript parse myskill.eggscript          # print the parsed intents
+eggscript run myskill.eggscript            # terminal chatbot
+eggscript compile myskill.eggscript --target ovos -o out/   # or --target cli
+eggscript version
 ```
 
-Exit codes: `0` clean, `1` warnings, `2` errors, `3` bad usage.
+## Linter
+
+```bash
+eggscript-lint myskill.eggscript
+eggscript-lint --format json myskill.eggscript
+eggscript-lint -Werror --no-info myskill.eggscript   # CI
+python -m eggscript.lint myskill.eggscript
+```
+
+The linter reports parse errors, duplicate intent names, intents with no utterance, intents with no reply or code, unused slots, an `@layer` that a second `@layer` overwrites, and a missing `@name` or `@author` (info level). It stops at the first parse error.
+
+Exit codes: `0` clean, `1` warnings, `2` errors, or warnings with `-Werror`. A file that cannot be read is an error. Wrong arguments also exit `2`.
+
+## Forms that load with another meaning
+
+| Do not write | Write |
+| :--- | :--- |
+| `##` or `###` for a layer | `@layer N` before `#`. A `##` line is read as a plain intent header |
+| `++` or `--` to toggle a layer | `@enable N` or `@disable N`. The parser reads `++` as an utterance and `--` as a reply |
+| an indented `-` for a sequence | a `>` prefix. Indentation has no effect |
 
 ---
-[← Tutorial](tutorial.md) · [Home](../README.md) · [Cookbook →](cookbook.md)
+[← Tutorial](tutorial.md) · [Home](index.md) · [Cookbook →](cookbook.md)

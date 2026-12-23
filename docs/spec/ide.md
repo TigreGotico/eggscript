@@ -1,14 +1,22 @@
 # Eggscript IDE Specification
+<!-- agent-hint
+covers: the requirements for a text IDE and language server
+source: eggscript/lint.py, eggscript/parse.py
+generated: no
+verify: python3 -c 'import re,subprocess,sys;from eggscript.parse import EggParser;from eggscript import lint;t=open("docs/spec/ide.md").read();assert all(re.search("(?m)^#+ "+re.escape(n)+"[. ]",open("docs/spec/"+f).read()) for f,n in re.findall("(language[.]md|ide[.]md) §([0-9.]*[0-9])",t));c=re.findall(r"`eggscript (\w+)`",t);assert set(c)=={"lsp","check","fmt"};h=subprocess.run([sys.executable,"-m","eggscript.cli","--help"],capture_output=True,text=True).stdout;assert not set(c)&set(re.findall("{(.*?)}",h)[0].split(","));k=[int(x) for x in re.findall("(?m)^## (\d+)[.]",t)];assert k==list(range(1,16));assert re.findall(r"(?m)^[|] `markup.(\w+)` *[|] A `(.)`",t)==[("utterance","+"),("dialog","-"),("sequence",">")];assert re.search("`comment.line` *[|] `//`",t);assert any(d.severity=="info" for d in lint("# i\n+ a\n- b\n")) or lint("# i\n+ a\n")'
+see: visual-editor.md
+-->
 
 **Version:** 0.1 (companion to language spec v0.2)
-**Status:** Prescriptive. Conforming implementations must satisfy every
-**MUST**; should satisfy every **SHOULD**; **MAY** are optional. The key
+**Status:** Prescriptive. This repository holds no implementation of this
+specification. Conforming implementations must satisfy every
+**MUST** and should satisfy every **SHOULD**. **MAY** items are optional. The key
 words follow [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 This document specifies the editor surface and tooling for authoring `.eggscript`
 files. It targets two reference implementations:
 
-- A standalone GUI app (Tauri/Electron/Qt — implementer's choice).
+- A standalone GUI app (Tauri, Electron or Qt, at the implementer's choice).
 - A Language Server Protocol (LSP) implementation usable from any LSP host
   (VS Code, Neovim, Helix, JetBrains via plugin).
 
@@ -23,7 +31,7 @@ formatter, indexer) so that diagnostics are byte-identical across hosts.
 
 A conforming IDE MUST be organized into the following layers:
 
-1. **Core library** (language-agnostic; reference: Python or Rust).
+1. **Core library** (language-agnostic. The reference language is Python or Rust).
    Exposes:
    - `parse(source) -> (AST, [Diagnostic])`
    - `format(source) -> source'`
@@ -32,10 +40,10 @@ A conforming IDE MUST be organized into the following layers:
    - `hover(AST, cursor) -> Hover | None`
    - `goto(AST, cursor) -> Location | None`
    - `rename(AST, cursor, new_name) -> [Edit]`
-2. **Protocol adapter** — exactly one of:
+2. **Protocol adapter**: exactly one of:
    - LSP server speaking JSON-RPC over stdio.
    - In-process binding for the GUI app.
-3. **UI shell** — editor pane, problems panel, intent outline, simulator
+3. **UI shell**: editor pane, problems panel, intent outline, simulator
    pane, project tree.
 
 The core library MUST be invokable as a CLI (`eggscript lsp`,
@@ -46,7 +54,7 @@ shell out.
 
 A workspace is a directory containing one or more `.eggscript` files plus
 optional sibling assets. The IDE MUST treat each `.eggscript` file as an
-independent compilation unit; cross-file references are out of scope until
+independent compilation unit. Cross-file references are out of scope until
 the language spec adds `@import` (language.md §12).
 
 ### 1.3 No hidden state
@@ -61,11 +69,11 @@ a way that survives source edits.
 
 - **2.1** The IDE MUST recognize `*.eggscript` as the canonical extension.
 - **2.2** Files MUST be read and written as UTF-8 without BOM.
-- **2.3** Line endings on save MUST match the file's existing endings; new
-  files MUST default to `\n`.
+- **2.3** Line endings on save MUST match the file's existing endings. A created
+  file MUST default to `\n`.
 - **2.4** Trailing whitespace on a line SHOULD be stripped on save.
 - **2.5** The IDE MUST NOT silently rewrite indentation, sigils, or slot
-  syntax on save; only the formatter (§6), invoked explicitly, may do so.
+  syntax on save. Only the formatter (§6), invoked explicitly, may do so.
 
 ---
 
@@ -88,7 +96,7 @@ or equivalent) that assigns the following token classes:
 | `meta.code-fence` | The ``` ``` ``` lines                                      |
 | `source.python.embedded` | The body of a code block (delegated to a Python grammar) |
 
-Tree-sitter MUST be the preferred grammar format; a TextMate fallback
+Tree-sitter MUST be the preferred grammar format. A TextMate fallback
 SHOULD be generated from it.
 
 ---
@@ -110,7 +118,7 @@ The IDE SHOULD emit `Warning`-severity diagnostics for:
 - A slot declared but never referenced in any `-`/`>`/code action of the
   same intent.
 - A `session[...]` write in a code block on a layer-N intent (N>1) with no
-  reachable disabler — possible session leak.
+  reachable disabler: a possible session leak.
 - An `@layer N` directive immediately followed by another `@layer M`
   without an intervening `#` (the first is silently discarded).
 
@@ -140,7 +148,7 @@ offer at minimum:
 |----------------------------------|------------------------------------------------------|
 | Start of line                    | `// `, `# `, `+ `, `- `, `> `, ` ``` `, `@`           |
 | After `@`                        | Every directive in language.md §4 (metadata + structural)   |
-| After `@layer ` / `@enable ` / `@disable ` | Integers `1`–max-layer-used-so-far + 1     |
+| After `@layer ` / `@enable ` / `@disable ` | Integers from `1` to the maximum layer in use + 1     |
 | Inside `{` on a `+` line         | Previously declared slot names in this intent, plus `int`/`float`/`str` type suggestions after `:` |
 | Inside `{` on a `-`/`>` line     | Slot names declared in this intent + names assigned via `scope["…"]=` in earlier code blocks |
 
@@ -166,7 +174,7 @@ within the file. Cross-file is out of scope until `@import` lands.
 Rename on a slot name MUST update its declaration in every `+` line and
 every `{name}` reference in `-`/`>` lines of the same intent. Renaming
 across intents is forbidden (slots are intent-local). Rename on an intent
-header is currently scope-free (intent names are not referenced elsewhere)
+header is scope-free (intent names are not referenced elsewhere)
 but the IDE SHOULD still offer it for symmetry.
 
 ---
@@ -178,7 +186,7 @@ for every well-formed input.
 
 ### 6.1 Rules
 
-- One blank line between intents; collapse runs of blank lines.
+- One blank line between intents. Collapse runs of blank lines.
 - A single space after every line sigil (`+ `, `- `, `> `, `# `, `@ `).
 - Leading whitespace on structural lines is removed.
 - Inside a code block, indentation is preserved verbatim (the formatter
@@ -190,7 +198,7 @@ for every well-formed input.
 ### 6.2 Invocation
 
 - Editor `format document` command MUST apply 6.1 in full.
-- Format-on-save MAY be enabled; if so the same rules apply.
+- Format-on-save MAY be enabled. If so, the same rules apply.
 - `format selection` MUST be a no-op on ranges that span a partial code
   fence (refuse rather than corrupt).
 
@@ -201,9 +209,9 @@ for every well-formed input.
 The IDE MUST provide an outline view listing every intent in source order
 with:
 
-- intent name;
-- layer number (badge);
-- count of `+` utterances and `-`/`>` actions;
+- intent name
+- layer number (badge)
+- count of `+` utterances and `-`/`>` actions
 - a slot-list badge.
 
 Clicking an outline entry MUST scroll the editor to the intent header.
@@ -218,10 +226,10 @@ reference `CliInterpreter`.
 ### 8.1 Behavior
 
 - Re-evaluates on file save (or on every keystroke, debounced 300 ms).
-- A text input field accepts user utterances; the response area shows the
+- A text input field accepts user utterances. The response area shows the
   matched intent name, slot bindings, and bot output (`speak` random
   choice + `sequence` lines).
-- An "active layers" indicator shows the current set; clicking a layer
+- An "active layers" indicator shows the current set. Clicking a layer
   badge MUST toggle it manually for testing.
 - A "reset session" button MUST clear `session` and the active-layer set.
 - A diagnostics gutter MUST mark which intent was matched, with a "jump
@@ -231,8 +239,8 @@ reference `CliInterpreter`.
 
 Python code blocks execute in a subprocess with:
 
-- a 2-second wall-clock timeout per block (configurable; MUST default to 2 s);
-- network access permitted (so users can call APIs in their scripts);
+- a 2-second wall-clock timeout per block (configurable, and MUST default to 2 s)
+- network access permitted (so users can call APIs in their scripts)
 - filesystem write access restricted to a per-session scratch directory.
 
 The simulator MUST NOT execute code blocks under any user identity other
@@ -252,7 +260,7 @@ The IDE MUST expose these commands (palette + buttons):
 
 | Command                       | Effect                                                  |
 |-------------------------------|---------------------------------------------------------|
-| `Eggscript: Check`            | Run parser+analyzer; populate Problems panel.           |
+| `Eggscript: Check`            | Run the parser and analyzer. Populate Problems panel.           |
 | `Eggscript: Format Document`  | Apply §6.                                               |
 | `Eggscript: Compile to OVOS Skill` | Invoke `OVOSSkillCompiler.export()` to a folder picker. |
 | `Eggscript: Compile to CLI Bot`   | Invoke `CliCompiler.export()` to a folder picker.    |
@@ -268,7 +276,7 @@ Settings MUST be namespaced under `eggscript.*` and persisted per workspace
 
 | Key                                 | Type      | Default | Meaning                          |
 |-------------------------------------|-----------|---------|----------------------------------|
-| `eggscript.lang`                    | string    | `en-us` | Default `@lang` for new scripts. |
+| `eggscript.lang`                    | string    | `en-us` | Default `@lang` for a created script. |
 | `eggscript.formatOnSave`            | bool      | `false` | Apply §6 on save.                |
 | `eggscript.simulator.enabled`       | bool      | `true`  | Show the simulator pane.         |
 | `eggscript.simulator.codeTimeoutMs` | int       | `2000`  | Sandbox timeout for code blocks. |
@@ -286,7 +294,7 @@ For files up to 2 000 lines, on a baseline laptop (4-core x86_64, 8 GB RAM):
 - Format MUST complete in < 100 ms.
 
 Implementations exceeding these budgets MUST profile-and-fix before
-shipping; the budgets exist so the simulator can re-evaluate on every
+shipping. The budgets exist so the simulator can re-evaluate on every
 keystroke without lag.
 
 ---
@@ -300,7 +308,7 @@ A conforming IDE MUST ship:
 - A VS Code extension that bundles the LSP server and a tree-sitter
   grammar.
 - A standalone GUI app for users without an editor (target: kids,
-  classroom use — see the visual-editor spec for the simpler surface).
+  classroom use. See the [visual editor spec](visual-editor.md) for the simpler surface).
 
 The LSP server's wire protocol MUST be a strict subset of LSP 3.17.
 
@@ -314,7 +322,7 @@ version. The IDE MUST refuse to open a `.eggscript` file declaring an
 not recognize via a future header reserved as `@spec 0.2`.
 
 > A future revision will introduce `@spec N.M` as the first non-comment
-> directive; until then, the IDE assumes the file targets the latest
+> directive. Until then, the IDE assumes the file targets the latest
 > language version it supports.
 
 ---
@@ -322,7 +330,7 @@ not recognize via a future header reserved as `@spec 0.2`.
 ## 14. Accessibility
 
 - All editor commands MUST be reachable via keyboard alone.
-- Diagnostic colors MUST not be the sole signal; severity icons are
+- Diagnostic colors MUST not be the sole signal. Severity icons are
   required.
 - The simulator pane MUST be screen-reader-friendly: each turn is a
   labeled region with role `log`.
@@ -334,4 +342,7 @@ not recognize via a future header reserved as `@spec 0.2`.
 - Debugging (breakpoints inside code blocks): deferred to v0.2 of this
   spec.
 - Multi-file refactoring: deferred until `@import` lands in the language.
-- Cloud sync, sharing, collaboration: out of scope; the IDE is local-first.
+- Cloud sync, sharing, collaboration: out of scope. The IDE is local-first.
+
+---
+[← Language spec](language.md) · [Home](../index.md) · [Visual editor spec →](visual-editor.md)

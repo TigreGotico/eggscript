@@ -1,39 +1,40 @@
-# Tutorial: from zero to an OVOS skill in 10 minutes
+# Tutorial: from an empty file to an OVOS skill
+<!-- agent-hint
+covers: how to write, run, lint and compile a first script
+source: eggscript/interpreters/cli.py, eggscript/compilers/skills.py, eggscript/lint.py
+generated: no
+verify: python3 -c 'import re,io,sys,os,random,subprocess,tempfile,contextlib;t=open("docs/tutorial.md").read();d=tempfile.mkdtemp();os.chdir(d);S="\n".join(re.findall("(?ms)^`{4}eggscript\n(.*?)^`{4}$",t));open("greet.eggscript","w").write(S);Y=re.findall("(?ms)^```python\n(.*?)^```",t);assert len(Y)==2;p=[x for b in re.findall("(?ms)^```text\n(input: .*?)^```",t) for x in re.findall("input: (.*)\nbot: (.*)",b)];random.seed(0);sys.stdin=io.StringIO("".join(u+"\n" for u,_ in p));f=io.StringIO();r=contextlib.redirect_stdout(f);r.__enter__();exec(Y[0],{});r.__exit__(None,None,None);assert p and f.getvalue()=="".join("input: bot: "+x+"\n" for _,x in p)+"input: \n",f.getvalue();R=lambda c:subprocess.run(["bash","-c",c],capture_output=True,text=True);l=R(re.findall("(?m)^eggscript-lint .*$",t)[0]);assert l.returncode==0 and not l.stdout,l;c,o=re.findall("(?ms)^```bash\n(eggscript compile .*?)^```\n\n```text\n(.*?)^```",t)[0];g=R(c);assert g.stdout==o,g;T=re.findall("(?ms)^```\n(ovos-skill-greet/.*?)^```",t)[0];W={x for _,_,k in os.walk("ovos-skill-greet") for x in k};N=set(re.findall(r"[\w]+[.](?:py|toml)|LICENSE",T));assert N=={x for x in W if not x.endswith((".intent",".dialog"))},(N,W);M=lambda:sorted(os.path.join(a,x) for a,_,k in os.walk("ovos-skill-greet") for x in k);q=M();R("mv ovos-skill-greet old");exec(Y[1],{});assert M()==q'
+see: language-reference.md
+-->
 
-This walks through writing a small "greeter" skill end-to-end. You will:
+You write a greeter script, run it in the terminal, and compile it into an OVOS skill package with tests. First install Eggscript as the [README](../README.md#install) shows.
 
-1. Write a `.eggscript` file.
-2. Run it in the terminal to debug interactively.
-3. Compile it into a real OVOS skill package with tests.
-
-## 1. Install
-
-```bash
-pip install -e .
-```
-
-This installs the `eggscript-lint` CLI and the `eggscript` Python package.
-
-## 2. Your first script
+## 1. Write a script
 
 Create `greet.eggscript`:
 
-```eggscript
+````eggscript
 @name greet
 @author you
+@email you@example.com
+@url https://example.com/greet
 
 # greet
 + hello
 + hi there
 - hello there
 - hi friend
+````
+
+`#` declares an intent named `greet`. The `+` lines are training utterances. The `-` lines are alternate replies, and the bot picks one at random.
+
+## 2. Run it
+
+```bash
+eggscript run greet.eggscript
 ```
 
-Five lines, plus metadata. `#` declares an intent named `greet`. The two
-`+` lines are training utterances, phrases that match this intent. The two
-`-` lines are alternate responses. The bot picks one at random.
-
-## 3. Run it
+The same from Python:
 
 ```python
 from eggscript import CliInterpreter
@@ -42,56 +43,54 @@ c.load_eggscript_file("greet.eggscript")
 c.run()
 ```
 
-```
-input: hello
-bot: hi friend
-input: hi there
-bot: hello there
-```
+Type `hello`. The bot replies `hello there` or `hi friend`. Press `Ctrl-D` to exit.
 
-Press `Ctrl-D` to exit.
+## 3. Add a slot
 
-## 4. Add a slot
+A slot captures a part of the utterance. Add this intent to the file:
 
-Slots capture parts of the user's utterance. Edit the script:
-
-```eggscript
+````eggscript
 # greet by name
 + hello my name is {name}
 + i am {name}
 - nice to meet you {name}
+````
+
+`{name}` in a `+` line declares a slot. In a `-` line, it gives the captured value.
+
+```text
+input: hello my name is alice
+bot: nice to meet you alice
 ```
 
-`{name}` in a `+` line declares a slot. In a `-` line, it interpolates the
-captured value. Re-run and try `hello my name is alice`. The bot replies
-`nice to meet you alice`.
+## 4. Add a typed slot and code
 
-## 5. Add a typed slot
+A typed slot matches only numbers:
 
-For numbers, declare the type so the value is coerced and non-numbers don't
-match:
-
-```eggscript
+````eggscript
 # add
 + add {a:int} and {b:int}
 ```
 scope["result"] = scope["a"] + scope["b"]
 ```
 - {a} plus {b} is {result}
+````
+
+```text
+input: add 2 and 3
+bot: 2 plus 3 is 5
 ```
 
-The triple-backtick block is Python. It sees two dicts:
+The block between the triple backticks is Python. It sees two dictionaries:
 
-- `scope`: fresh per turn, prefilled with slot values. Mutate it to add
-  variables visible to later `-` / `>` lines.
-- `session`: persistent across turns. Use it to remember things between
-  intents.
+- `scope` is for one turn. It starts with the session values and the slot values.
+- `session` stays across turns.
 
-## 6. Multi-turn conversation with layers
+## 5. Add a layer
 
-Layer 1 is always active. Higher layers gate intents behind earlier ones:
+Layer 1 is always active. An intent in a higher layer matches only after `@enable` turns its layer on:
 
-```eggscript
+````eggscript
 # start
 + start the game
 - ok, ask me anything
@@ -102,22 +101,72 @@ Layer 1 is always active. Higher layers gate intents behind earlier ones:
 + what is {thing}
 - {thing} is great
 @disable 2
+````
+
+```text
+input: start the game
+bot: ok, ask me anything
 ```
 
-After `start the game`, layer 2 becomes active, so `what is X` matches. The
-`@disable 2` action turns it off again, so the same utterance won't match
-outside the conversation.
+```text
+input: what is rain
+bot: rain is great
+```
 
-## 7. Lint it
+`@disable 2` turns layer 2 off after the answer, so `question` does not match again. The interpreter then picks the closest intent that has no slots. See [Debugging](debugging.md).
+
+## 6. Lint it
 
 ```bash
 eggscript-lint greet.eggscript
 ```
 
-The linter catches duplicate intents, unused slots, intents with no response,
-and every parse-time error from the language spec.
+The command prints nothing for this file and exits 0.
 
-## 8. Compile to an OVOS skill
+## 7. Compile to an OVOS skill
+
+```bash
+eggscript compile greet.eggscript --target ovos -o ovos-skill-greet
+```
+
+```text
+compiled OVOS skill → ovos-skill-greet/
+  install:  pip install -e 'ovos-skill-greet[test]'
+  test:     pytest ovos-skill-greet/tests/
+```
+
+The folder holds:
+
+```
+ovos-skill-greet/
+  __init__.py            OVOSSkill subclass with @layer_intent handlers
+  pyproject.toml         packaging and the OVOS plugin entry point
+  LICENSE
+  dialog/en-us/*.dialog  one file for each reply group
+  vocab/en-us/*.intent   one file for each intent
+  tests/
+    __init__.py
+    test_skill_greet.py  one ovoscope test for each + utterance
+```
+
+The tests for intents in a layer above 1 carry `unittest.skip`.
+
+The generated package does not install as written. Do these steps first:
+
+1. Keep the `@email` and `@url` lines in the script. The packaging tools reject the empty values that the compiler writes without them.
+2. Put quotes around the entry point name in `pyproject.toml`. The name holds a dot.
+3. Create `README.md`, which `pyproject.toml` names and the compiler does not write.
+
+```bash
+sed -i 's/^greet\.you = /"greet.you" = /' ovos-skill-greet/pyproject.toml
+echo "# greet" > ovos-skill-greet/README.md
+uv pip install --prerelease=allow -e 'ovos-skill-greet[test]'
+pytest ovos-skill-greet/tests/
+```
+
+The generated tests expect a message order that `ovoscope` 1.16.4a2 does not give: an `ovos.intent.matched` message comes before the intent message, and the tests fail there. Record your own fixtures, as the header of the test file shows.
+
+The same compile from Python:
 
 ```python
 from eggscript import OVOSSkillCompiler
@@ -126,37 +175,7 @@ c.load_eggscript_file("greet.eggscript")
 c.export("ovos-skill-greet/")
 ```
 
-You now have:
-
-```
-ovos-skill-greet/
-  __init__.py            ← OVOSSkill subclass with @layer_intent handlers
-  pyproject.toml         ← PEP 621 packaging, OVOS plugin entry point
-  LICENSE
-  dialog/en-us/*.dialog  ← one file per response
-  vocab/en-us/*.intent   ← one file per intent
-  tests/
-    __init__.py
-    test_skill_greet.py  ← ovoscope end-to-end tests, one per `+` utterance
-```
-
-Install and try it locally:
-
-```bash
-cd ovos-skill-greet
-pip install -e '.[test]'
-pytest tests/
-```
-
-## 9. What to read next
-
-- [language-reference.md](language-reference.md): every sigil, directive,
-  and slot form in one page.
-- [cookbook.md](cookbook.md): patterns for slots, layers, session state,
-  Python interop, and OVOS-specific situations.
-- [debugging.md](debugging.md): what to do when an utterance does not match.
-- [transcripts/](transcripts/): actual interpreter output for every script
-  in `example_scripts/`.
+`--target cli` writes one `chatbot.py` that runs without the `eggscript` package.
 
 ---
-[Home](../README.md) · [Language reference →](language-reference.md)
+[Home](index.md) · [Language reference →](language-reference.md)
